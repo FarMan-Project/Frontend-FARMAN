@@ -1,0 +1,28 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    # Le dépôt contient l'application dans le sous-dossier farman/.
+    defaults:
+      run:
+        working-directory: farman
+    steps:
+      - uses: actions/checkout@v5
+      - name: Enforce shared production infrastructure
+        run: bash scripts/check-production-compose.sh . docker-compose.prod.yml web farman
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: farman/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm run test
+      - run: npm run build
