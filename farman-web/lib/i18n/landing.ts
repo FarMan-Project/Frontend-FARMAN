@@ -36,7 +36,7 @@ const fr = {
       {
         tag: "Élevage avicole · XAF / FCFA",
         title: "Gérez votre élevage,",
-        highlight: "lot par lot!",
+        highlight: "lot par lot.",
         desc: "Du jour d'arrivée des poussins au vide sanitaire : effectifs, rations, ponte, soins et coûts réunis dans un registre unique, fiable et horodaté.",
       },
       {
