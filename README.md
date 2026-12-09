@@ -1,2 +1,2 @@
 # Frontend-FARMAN
-Developpement du frontend du mvp l'application web FARMAN avec des donnees mockees. 
+Developpement du frontend du MVP de l'application web offline first FARMAN avec des données mockees. 
