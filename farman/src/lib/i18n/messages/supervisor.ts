@@ -34,7 +34,7 @@ export const sup = defineMessages(
       noPensHint: "Contactez le propriétaire de la ferme pour recevoir vos affectations.",
       batches: "{n} lot(s)",
     },
-    pen: { title: "Détail de l’enclos", occupancy: "Occupation", batches: "Lots hébergés", last: "Dernières saisies", dues: "Échéances", noBatch: "Aucun lot dans cet enclos.", open: "Ouvrir la fiche" },
+    pen: { title: "Détail de l’enclos", occupancy: "Occupation", batches: "Lots hébergés", last: "Dernières saisies", dues: "Échéances", noBatch: "Aucun lot dans cet enclos.", noDues: "Aucune échéance à venir.", noEntries: "Aucune saisie pour cet enclos.", open: "Ouvrir la fiche" },
     lots: { title: "Mes lots", lead: "Lots hébergés dans vos enclos.", empty: "Aucun lot actif dans votre périmètre.", headcount: "{n} sujets" },
     journal: {
       title: "Journal de saisie",
@@ -184,7 +184,7 @@ export const sup = defineMessages(
       noPensHint: "Contact the farm owner to receive your assignments.",
       batches: "{n} batch(es)",
     },
-    pen: { title: "Pen detail", occupancy: "Occupancy", batches: "Hosted batches", last: "Latest entries", dues: "Due dates", noBatch: "No batch in this pen.", open: "Open record" },
+    pen: { title: "Pen detail", occupancy: "Occupancy", batches: "Hosted batches", last: "Latest entries", dues: "Due dates", noBatch: "No batch in this pen.", noDues: "No upcoming due date.", noEntries: "No entry for this pen yet.", open: "Open record" },
     lots: { title: "My batches", lead: "Batches hosted in your pens.", empty: "No active batch in your scope.", headcount: "{n} birds" },
     journal: {
       title: "Daily journal",

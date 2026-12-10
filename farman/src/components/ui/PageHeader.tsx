@@ -1,10 +1,15 @@
+"use client";
+
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
+import { useT } from "@/lib/i18n/provider";
+import { shell } from "@/lib/i18n/messages/shell";
 
 export function Breadcrumb({ items }: { items: { label: string; href?: string }[] }) {
+  const { m } = useT(shell);
   return (
-    <nav aria-label="Fil d’Ariane" className="no-scrollbar overflow-x-auto">
+    <nav aria-label={m.breadcrumb} className="no-scrollbar overflow-x-auto">
       <ol className="flex items-center gap-1 whitespace-nowrap text-label-md text-on-surface-variant">
         {items.map((it, i) => (
           <li key={i} className="flex items-center gap-1">

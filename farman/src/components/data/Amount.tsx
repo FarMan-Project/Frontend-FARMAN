@@ -11,5 +11,7 @@ export function Amount({ value, className, signed }: { value: number | null | un
   const { lang } = useLang();
   if (!can || value === null || value === undefined) return null;
   const s = formatMoney(Math.abs(value), lang);
-  return <span className={cn("font-mono tabular", className)}>{signed ? (value < 0 ? `− ${s}` : `+ ${s}`) : value < 0 ? `− ${s}` : s}</span>;
+  // Non-breaking space: the sign never wraps away from the amount.
+  const neg = `−\u00a0${s}`;
+  return <span className={cn("whitespace-nowrap font-mono tabular", className)}>{value < 0 ? neg : signed ? `+\u00a0${s}` : s}</span>;
 }

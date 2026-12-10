@@ -38,10 +38,10 @@ export default function SupervisorLots() {
       {data.length === 0 ? (
         <EmptyState title={m.lots.empty} />
       ) : (
-        <ul className="space-y-3">
+        <ul className="grid gap-3 lg:grid-cols-2">
           {data.map(({ b, pen }) => (
             <li key={b.id}>
-              <Link href={`/superviseur/lots/${b.id}`} className="flex min-h-20 items-center gap-3 rounded-md border border-outline-variant bg-surface-lowest px-4 py-3">
+              <Link href={`/superviseur/lots/${b.id}`} className="flex h-full min-h-20 items-center gap-3 rounded-md border border-outline-variant bg-surface-lowest px-4 py-3 transition-app hover:border-outline">
                 <span className="flex-1">
                   <span className="block font-mono text-label-md text-on-surface-variant">{b.code}</span>
                   <span className="block font-serif text-headline-sm">{b.name}</span>

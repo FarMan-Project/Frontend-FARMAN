@@ -80,85 +80,89 @@ export default function SupervisorDay() {
         </Link>
       )}
 
-      {data.rows.length === 0 ? (
-        <EmptyState title={d.noPens} body={d.noPensHint} />
-      ) : (
-        <ul className="space-y-3">
-          {data.rows.map((r) => {
-            const st = statusOf(r);
-            return (
-              <li key={r.p.id}>
-                <div className={cn("rounded-md border bg-surface-lowest", st === "late" ? "border-warning" : "border-outline-variant")}>
-                  <Link href={`/superviseur/enclos/${r.p.id}`} className="flex items-center gap-3 px-4 pt-4">
-                    <div className="min-w-0 flex-1">
-                      <p className="font-serif text-headline-sm">{r.p.name}</p>
-                      <p className="text-body-md text-on-surface-variant">
-                        {r.batches.length ? r.batches.map((b) => `${b.code} · ${formatAge(ageInDays(b.hatchDate, today), lang)} · ${formatNumber(b.currentCount, lang)}`).join(" / ") : "—"}
-                      </p>
-                    </div>
-                    <StatusPill tone={tone[st]}>{label[st]}</StatusPill>
-                    <ChevronRight className="size-5 text-on-surface-variant" />
-                  </Link>
-                  <div className="flex items-center justify-between gap-3 px-4 pb-4 pt-3">
-                    <span className="text-body-sm text-on-surface-variant">{st === "sanitary" ? d.excluded : r.last ? f(d.lastEntry, { date: formatDate(r.last) }) : d.none}</span>
-                    {st !== "sanitary" && r.batches.length > 0 && (
-                      <Button href={`/superviseur/journal?enclos=${r.p.id}`} size="lg" variant={st === "received" ? "secondary" : "primary"} icon={<ClipboardPen className="size-4" />}>
-                        {d.enter}
-                      </Button>
-                    )}
-                  </div>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-
-      <section>
-        <h2 className="mb-3 flex items-center gap-2 font-serif text-headline-sm">
-          <CalendarClock className="size-5 text-terracotta" /> {d.health}
-        </h2>
-        {data.dues.length === 0 ? (
-          <p className="rounded-md bg-surface-low px-4 py-4 text-body-lg text-on-surface-variant">{d.healthNone}</p>
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px] xl:items-start">
+        {data.rows.length === 0 ? (
+          <EmptyState title={d.noPens} body={d.noPensHint} />
         ) : (
-          <ul className="space-y-2">
-            {data.dues.map(({ x, batch, product }) => {
-              const late = x.dueDate < today;
+          <ul className="grid gap-3 md:grid-cols-2">
+            {data.rows.map((r) => {
+              const st = statusOf(r);
               return (
-                <li key={x.id} className={cn("flex items-center gap-3 rounded-md border px-4 py-3", late ? "border-error/40 bg-error-container/40" : "border-outline-variant bg-surface-lowest")}>
-                  <Syringe className={cn("size-5 shrink-0", late ? "text-error" : "text-terracotta")} />
-                  <div className="min-w-0 flex-1">
-                    <p className="font-semibold">{x.label}</p>
-                    <p className="text-body-sm text-on-surface-variant">
-                      <span className="font-mono">{batch.code}</span> · {product} · {late ? f(d.healthLate, { date: formatDate(x.dueDate) }) : d.healthToday}
-                    </p>
+                <li key={r.p.id}>
+                  <div className={cn("flex h-full flex-col justify-between rounded-md border bg-surface-lowest", st === "late" ? "border-warning" : "border-outline-variant")}>
+                    <Link href={`/superviseur/enclos/${r.p.id}`} className="flex items-center gap-3 px-4 pt-4">
+                      <div className="min-w-0 flex-1">
+                        <p className="font-serif text-headline-sm">{r.p.name}</p>
+                        <p className="text-body-md text-on-surface-variant">
+                          {r.batches.length ? r.batches.map((b) => `${b.code} · ${formatAge(ageInDays(b.hatchDate, today), lang)} · ${formatNumber(b.currentCount, lang)}`).join(" / ") : "—"}
+                        </p>
+                      </div>
+                      <StatusPill tone={tone[st]}>{label[st]}</StatusPill>
+                      <ChevronRight className="size-5 text-on-surface-variant" />
+                    </Link>
+                    <div className="flex items-center justify-between gap-3 px-4 pb-4 pt-3">
+                      <span className="text-body-sm text-on-surface-variant">{st === "sanitary" ? d.excluded : r.last ? f(d.lastEntry, { date: formatDate(r.last) }) : d.none}</span>
+                      {st !== "sanitary" && r.batches.length > 0 && (
+                        <Button href={`/superviseur/journal?enclos=${r.p.id}`} size="lg" variant={st === "received" ? "secondary" : "primary"} icon={<ClipboardPen className="size-4" />}>
+                          {d.enter}
+                        </Button>
+                      )}
+                    </div>
                   </div>
-                  <Button href={`/superviseur/sante/acte?lot=${batch.id}&echeance=${x.id}`} size="lg" variant={late ? "danger" : "tonal"}>
-                    {d.record}
-                  </Button>
                 </li>
               );
             })}
           </ul>
         )}
-      </section>
 
-      <section>
-        <h2 className="mb-3 font-serif text-headline-sm">{d.quick}</h2>
-        <div className="grid grid-cols-2 gap-3">
-          {[
-            { href: "/superviseur/journal", icon: <ClipboardPen className="size-6" />, label: d.qJournal },
-            { href: "/superviseur/sante/acte", icon: <HeartPulse className="size-6" />, label: d.qHealth },
-            { href: "/superviseur/pertes/nouvelle", icon: <Skull className="size-6" />, label: d.qLoss },
-            { href: "/superviseur/lots/installer", icon: <Egg className="size-6" />, label: d.qInstall },
-          ].map((a) => (
-            <Link key={a.href} href={a.href} className="flex min-h-24 flex-col justify-between rounded-md border border-outline-variant bg-surface-lowest p-4 transition-app hover:border-outline active:bg-surface-low">
-              <span className="text-terracotta">{a.icon}</span>
-              <span className="text-label-lg font-semibold">{a.label}</span>
-            </Link>
-          ))}
+        <div className="space-y-6">
+          <section>
+            <h2 className="mb-3 flex items-center gap-2 font-serif text-headline-sm">
+              <CalendarClock className="size-5 text-terracotta" /> {d.health}
+            </h2>
+            {data.dues.length === 0 ? (
+              <p className="rounded-md bg-surface-low px-4 py-4 text-body-lg text-on-surface-variant">{d.healthNone}</p>
+            ) : (
+              <ul className="space-y-2">
+                {data.dues.map(({ x, batch, product }) => {
+                  const late = x.dueDate < today;
+                  return (
+                    <li key={x.id} className={cn("flex flex-wrap items-center gap-3 rounded-md border px-4 py-3", late ? "border-error/40 bg-error-container/40" : "border-outline-variant bg-surface-lowest")}>
+                      <Syringe className={cn("size-5 shrink-0", late ? "text-error" : "text-terracotta")} />
+                      <div className="min-w-48 flex-1">
+                        <p className="font-semibold">{x.label}</p>
+                        <p className="text-body-sm text-on-surface-variant">
+                          <span className="font-mono">{batch.code}</span> · {product} · {late ? f(d.healthLate, { date: formatDate(x.dueDate) }) : d.healthToday}
+                        </p>
+                      </div>
+                      <Button href={`/superviseur/sante/acte?lot=${batch.id}&echeance=${x.id}`} size="lg" variant={late ? "danger" : "tonal"}>
+                        {d.record}
+                      </Button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </section>
+
+          <section>
+            <h2 className="mb-3 font-serif text-headline-sm">{d.quick}</h2>
+            <div className="grid grid-cols-2 gap-3">
+              {[
+                { href: "/superviseur/journal", icon: <ClipboardPen className="size-6" />, label: d.qJournal },
+                { href: "/superviseur/sante/acte", icon: <HeartPulse className="size-6" />, label: d.qHealth },
+                { href: "/superviseur/pertes/nouvelle", icon: <Skull className="size-6" />, label: d.qLoss },
+                { href: "/superviseur/lots/installer", icon: <Egg className="size-6" />, label: d.qInstall },
+              ].map((a) => (
+                <Link key={a.href} href={a.href} className="flex min-h-24 flex-col justify-between rounded-md border border-outline-variant bg-surface-lowest p-4 transition-app hover:border-outline active:bg-surface-low">
+                  <span className="text-terracotta">{a.icon}</span>
+                  <span className="text-label-lg font-semibold">{a.label}</span>
+                </Link>
+              ))}
+            </div>
+          </section>
         </div>
-      </section>
+      </div>
     </div>
   );
 }

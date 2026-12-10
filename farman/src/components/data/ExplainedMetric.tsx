@@ -95,7 +95,7 @@ export function ExplainedMetric({
         </div>
         <Popover explanation={explanation} label={label} />
       </div>
-      <div className="mt-3 flex items-baseline gap-1.5">
+      <div className="mt-3 flex flex-wrap items-baseline gap-x-1.5 gap-y-1">
         {value === null ? (
           <span className="font-mono text-headline-lg text-on-surface-variant" title={m.states.naHint}>
             {m.states.na}

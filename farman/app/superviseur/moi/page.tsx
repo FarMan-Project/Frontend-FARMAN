@@ -26,7 +26,7 @@ export default function MePage() {
     { href: "/notifications", icon: <Bell className="size-5" />, label: me.notifications },
   ];
   return (
-    <div className="space-y-5">
+    <div className="space-y-5 lg:max-w-3xl">
       <div className="flex items-center gap-4">
         <span className="flex size-16 items-center justify-center rounded-full bg-terracotta font-mono text-headline-sm font-bold text-white">
           {user.name

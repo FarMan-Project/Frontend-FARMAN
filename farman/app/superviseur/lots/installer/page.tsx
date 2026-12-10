@@ -67,7 +67,7 @@ export default function InstallPage() {
   if (data.pens.length === 0) return <EmptyState title={t.noPen} body={m.day.noPensHint} />;
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-5 lg:max-w-3xl">
       <header>
         <h1 className="font-serif text-[2rem] font-bold leading-tight">{t.title}</h1>
         <p className="text-body-md text-on-surface-variant">{t.lead}</p>

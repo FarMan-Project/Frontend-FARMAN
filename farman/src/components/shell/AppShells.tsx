@@ -7,18 +7,24 @@ import {
   Boxes,
   Building2,
   CalendarCheck2,
+  ChevronRight,
   ClipboardPen,
+  CloudDownload,
   Egg,
   Gauge,
   HandCoins,
+  HeartPulse,
   Layers3,
   LayoutGrid,
   ListChecks,
   Menu,
+  PackageOpen,
   PackagePlus,
   Plus,
+  RefreshCw,
   Settings2,
   ShieldCheck,
+  Skull,
   SlidersHorizontal,
   Store,
   TriangleAlert,
@@ -30,7 +36,7 @@ import { cn } from "@/lib/cn";
 import { useT } from "@/lib/i18n/provider";
 import { shell } from "@/lib/i18n/messages/shell";
 import { BrandMark } from "./Brand";
-import { DemoBanner, FarmSwitcher, NotificationBell, RoleBadge, UserMenu } from "./HeaderBits";
+import { DemoBanner, FarmSwitcher, NotificationBell, SidebarFarm, SidebarUser, UserMenu } from "./HeaderBits";
 import { SyncBadge } from "./SyncBadge";
 import { LanguageToggle, ThemeToggle } from "./Toggles";
 import { useSession } from "@/lib/session";
@@ -40,10 +46,23 @@ interface NavItem {
   label: string;
   icon: ReactNode;
   exact?: boolean;
+  /** Extra path prefixes that keep this entry active. */
+  match?: string[];
+  /** Path prefixes owned by a more specific entry. */
+  exclude?: string[];
 }
 
+interface NavGroup {
+  label?: string;
+  items: NavItem[];
+}
+
+const under = (pathname: string, href: string) => pathname === href || pathname.startsWith(href + "/");
+
 function isActive(pathname: string, item: NavItem) {
-  return item.exact ? pathname === item.href : pathname === item.href || pathname.startsWith(item.href + "/");
+  if (item.exclude?.some((p) => under(pathname, p))) return false;
+  if (item.match?.some((p) => under(pathname, p))) return true;
+  return item.exact ? pathname === item.href : under(pathname, item.href);
 }
 
 function SkipLink() {
@@ -55,13 +74,14 @@ function SkipLink() {
   );
 }
 
-function SideNav({ groups, onNavigate }: { groups: { label?: string; items: NavItem[] }[]; onNavigate?: () => void }) {
+/** Grouped navigation on the dark sidebar. */
+function SideNav({ groups, onNavigate }: { groups: NavGroup[]; onNavigate?: () => void }) {
   const pathname = usePathname();
   return (
     <nav className="flex flex-col gap-5">
       {groups.map((g, i) => (
         <div key={i}>
-          {g.label && <p className="mb-1.5 px-3 text-label-sm font-semibold uppercase tracking-[0.14em] text-on-surface-variant">{g.label}</p>}
+          {g.label && <p className="mb-1.5 px-3 text-label-sm font-semibold uppercase tracking-[0.16em] text-sidebar-muted">{g.label}</p>}
           <ul className="flex flex-col gap-0.5">
             {g.items.map((it) => {
               const active = isActive(pathname, it);
@@ -72,12 +92,13 @@ function SideNav({ groups, onNavigate }: { groups: { label?: string; items: NavI
                     onClick={onNavigate}
                     aria-current={active ? "page" : undefined}
                     className={cn(
-                      "flex h-11 items-center gap-3 rounded px-3 text-label-lg font-semibold transition-app",
-                      active ? "bg-primary text-on-primary" : "text-on-surface-variant hover:bg-surface-high hover:text-on-surface",
+                      "flex min-h-11 items-center gap-3 rounded px-3 text-label-lg transition-app",
+                      active ? "bg-cream font-semibold text-navy" : "text-white/80 hover:bg-white/[0.08] hover:text-white",
                     )}
                   >
                     <span className="[&>svg]:size-[18px]">{it.icon}</span>
-                    {it.label}
+                    <span className="flex-1">{it.label}</span>
+                    {active && <span className="size-1.5 rounded-full bg-terracotta" aria-hidden />}
                   </Link>
                 </li>
               );
@@ -89,61 +110,120 @@ function SideNav({ groups, onNavigate }: { groups: { label?: string; items: NavI
   );
 }
 
-function DesktopShell({ groups, queueHref, homeHref, children, showFarm = true }: { groups: { label?: string; items: NavItem[] }[]; queueHref: string; homeHref: string; children: ReactNode; showFarm?: boolean }) {
+function Sidebar({ groups, homeHref, userHref, platform, onClose }: { groups: NavGroup[]; homeHref: string; userHref: string; platform?: boolean; onClose?: () => void }) {
+  const { m } = useT(shell);
+  return (
+    <div className="flex h-full flex-col bg-sidebar text-white">
+      <div className="flex items-center justify-between gap-2 px-4 pt-5">
+        <span className="inline-flex rounded-md bg-cream py-0.5 pl-1 pr-3">
+          <BrandMark href={homeHref} tone="navy" />
+        </span>
+        {onClose && (
+          <button type="button" aria-label={m.close} onClick={onClose} className="flex size-11 items-center justify-center rounded text-sidebar-muted transition-app hover:bg-white/10 hover:text-white">
+            <X className="size-5" />
+          </button>
+        )}
+      </div>
+      <div className="px-4 pt-5">
+        <SidebarFarm platform={platform} />
+      </div>
+      <div className="flex-1 overflow-y-auto px-3 pb-5 pt-5">
+        <SideNav groups={groups} onNavigate={onClose} />
+      </div>
+      <div className="space-y-3 border-t border-white/10 px-4 py-4">
+        <SidebarUser href={userHref} />
+        {onClose && <LanguageToggle inverse className="sm:hidden" />}
+      </div>
+    </div>
+  );
+}
+
+/** Context trail shown in the header: farm › group › page. */
+function HeaderTrail({ groups, root, rootHref }: { groups: NavGroup[]; root: string; rootHref: string }) {
+  const pathname = usePathname();
+  const { m } = useT(shell);
+  let group: string | undefined;
+  let item: NavItem | undefined;
+  for (const g of groups) {
+    const hit = g.items.find((it) => isActive(pathname, it));
+    if (hit) {
+      group = g.label;
+      item = hit;
+      break;
+    }
+  }
+  const extra: Record<string, string> = { "/notifications": m.nav.notifications, "/compte/profil": m.nav.profile, "/superviseur/moi": m.nav.me };
+  const label = item?.label ?? Object.entries(extra).find(([p]) => under(pathname, p))?.[1];
+  const crumbs: { label: string; href?: string }[] = [{ label: root, href: rootHref }];
+  if (group) crumbs.push({ label: group });
+  if (label) crumbs.push({ label, href: item && pathname !== item.href ? item.href : undefined });
+  return (
+    <nav aria-label={m.breadcrumb} className="min-w-0">
+      <ol className="flex items-center gap-1.5 truncate text-label-lg text-on-surface-variant">
+        {crumbs.map((c, i) => {
+          const last = i === crumbs.length - 1;
+          return (
+            <li key={i} className="flex min-w-0 items-center gap-1.5">
+              {c.href ? (
+                <Link href={c.href} className={cn("truncate rounded px-1 py-0.5 transition-app hover:bg-surface-high hover:text-on-surface", last && "font-semibold text-on-surface")}>
+                  {c.label}
+                </Link>
+              ) : (
+                <span className={cn("truncate px-1", last && "font-semibold text-on-surface")} aria-current={last ? "page" : undefined}>
+                  {c.label}
+                </span>
+              )}
+              {!last && <ChevronRight className="size-3.5 shrink-0" aria-hidden />}
+            </li>
+          );
+        })}
+      </ol>
+    </nav>
+  );
+}
+
+const SIDEBAR_W = "lg:pl-[268px]";
+
+function DesktopShell({ groups, queueHref, homeHref, userHref, children, platform }: { groups: NavGroup[]; queueHref: string; homeHref: string; userHref: string; children: ReactNode; platform?: boolean }) {
   const [open, setOpen] = useState(false);
   const { m } = useT(shell);
+  const { farm } = useSession();
   return (
     <div className="min-h-dvh bg-surface">
       <SkipLink />
-      <DemoBanner />
-      <div className="flex">
-        <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col border-r border-outline-variant bg-surface-low px-3 py-4 lg:flex">
-          <BrandMark href={homeHref} className="mb-6 px-2" />
-          <div className="flex-1 overflow-y-auto">
-            <SideNav groups={groups} />
-          </div>
-          <div className="border-t border-outline-variant px-2 pt-3">
-            <LanguageToggle />
-          </div>
-        </aside>
-        {open && (
-          <div className="fixed inset-0 z-[70] bg-inverse-surface/40 lg:hidden" onClick={() => setOpen(false)}>
-            <aside className="h-full w-72 overflow-y-auto bg-surface-low px-3 py-4" onClick={(e) => e.stopPropagation()}>
-              <div className="mb-6 flex items-center justify-between">
-                <BrandMark href={homeHref} />
-                <button type="button" aria-label="Fermer" onClick={() => setOpen(false)} className="flex size-10 items-center justify-center rounded hover:bg-surface-high">
-                  <X className="size-5" />
-                </button>
-              </div>
-              <SideNav groups={groups} onNavigate={() => setOpen(false)} />
-              <div className="mt-6 px-2">
-                <LanguageToggle />
-              </div>
-            </aside>
-          </div>
-        )}
-        <div className="flex min-w-0 flex-1 flex-col">
-          <header className="sticky top-0 z-40 flex h-16 items-center gap-2 border-b border-outline-variant bg-surface/90 px-3 backdrop-blur sm:px-6">
-            <button type="button" aria-label={m.menu} onClick={() => setOpen(true)} className="flex size-10 items-center justify-center rounded hover:bg-surface-high lg:hidden">
-              <Menu className="size-5" />
-            </button>
-            <div className="flex min-w-0 flex-1 items-center gap-3">
-              {showFarm ? <FarmSwitcher /> : <span className="font-serif text-headline-sm">{m.farm.platform}</span>}
-              <span className="hidden sm:inline-flex">
-                <RoleBadge />
-              </span>
-            </div>
-            <div className="flex items-center gap-1 sm:gap-2">
-              {showFarm && <SyncBadge queueHref={queueHref} />}
-              <NotificationBell />
-              <ThemeToggle />
-              <UserMenu />
-            </div>
-          </header>
-          <main id="main" className="mx-auto w-full max-w-[1280px] flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
-            {children}
-          </main>
+      <aside aria-label={m.menu} className="fixed inset-y-0 left-0 z-40 hidden w-[268px] lg:block">
+        <Sidebar groups={groups} homeHref={homeHref} userHref={userHref} platform={platform} />
+      </aside>
+      {open && (
+        <div className="fixed inset-0 z-[70] bg-inverse-surface/50 lg:hidden" onClick={() => setOpen(false)}>
+          <aside aria-label={m.menu} className="h-full w-[280px] max-w-[85vw]" onClick={(e) => e.stopPropagation()}>
+            <Sidebar groups={groups} homeHref={homeHref} userHref={userHref} platform={platform} onClose={() => setOpen(false)} />
+          </aside>
         </div>
+      )}
+      <div className={cn("flex min-h-dvh flex-col", SIDEBAR_W)}>
+        <DemoBanner />
+        <header className="sticky top-0 z-30 flex h-16 items-center gap-2 border-b border-outline-variant bg-surface/90 px-3 backdrop-blur sm:px-6">
+          <button type="button" aria-label={m.menu} onClick={() => setOpen(true)} className="flex size-11 items-center justify-center rounded transition-app hover:bg-surface-high lg:hidden">
+            <Menu className="size-5" />
+          </button>
+          <div className="min-w-0 flex-1">
+            <span className="lg:hidden">{platform ? <span className="font-serif text-headline-sm">{m.farm.platform}</span> : <FarmSwitcher />}</span>
+            <span className="hidden lg:block">
+              <HeaderTrail groups={groups} root={platform ? m.farm.platform : (farm?.name ?? "")} rootHref={homeHref} />
+            </span>
+          </div>
+          <div className="flex items-center gap-1 sm:gap-2">
+            <LanguageToggle className="hidden sm:inline-flex" />
+            {!platform && <SyncBadge queueHref={queueHref} />}
+            <NotificationBell />
+            <ThemeToggle />
+            <UserMenu />
+          </div>
+        </header>
+        <main id="main" className="mx-auto w-full max-w-[1280px] flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+          {children}
+        </main>
       </div>
     </div>
   );
@@ -151,7 +231,7 @@ function DesktopShell({ groups, queueHref, homeHref, children, showFarm = true }
 
 export function OwnerShell({ children }: { children: ReactNode }) {
   const { m } = useT(shell);
-  const groups = [
+  const groups: NavGroup[] = [
     { items: [{ href: "/proprietaire/tableau-de-bord", label: m.nav.dashboard, icon: <Gauge /> }] },
     {
       label: m.nav.groupFarm,
@@ -180,7 +260,7 @@ export function OwnerShell({ children }: { children: ReactNode }) {
     },
   ];
   return (
-    <DesktopShell groups={groups} queueHref="/proprietaire/tableau-de-bord#synchronisation" homeHref="/proprietaire/tableau-de-bord">
+    <DesktopShell groups={groups} queueHref="/proprietaire/tableau-de-bord#synchronisation" homeHref="/proprietaire/tableau-de-bord" userHref="/compte/profil">
       {children}
     </DesktopShell>
   );
@@ -188,56 +268,107 @@ export function OwnerShell({ children }: { children: ReactNode }) {
 
 export function AdminShell({ children }: { children: ReactNode }) {
   const { m } = useT(shell);
-  const groups = [
+  const groups: NavGroup[] = [
     {
       items: [
         { href: "/admin", label: m.nav.platform, icon: <ShieldCheck />, exact: true },
-        { href: "/admin/fermes", label: m.nav.farms, icon: <Building2 />, exact: true },
+        { href: "/admin/fermes", label: m.nav.farms, icon: <Building2 />, exclude: ["/admin/fermes/nouvelle"] },
         { href: "/admin/fermes/nouvelle", label: m.nav.newFarm, icon: <Plus /> },
       ],
     },
   ];
   return (
-    <DesktopShell groups={groups} queueHref="/admin" homeHref="/admin" showFarm={false}>
+    <DesktopShell groups={groups} queueHref="/admin" homeHref="/admin" userHref="/compte/profil" platform>
       {children}
     </DesktopShell>
   );
 }
 
-/** Supervisor: phone first, bottom navigation, ≥48px targets, ≥16px text. */
+/**
+ * Supervisor: phone first (bottom navigation, ≥48px targets, ≥16px text).
+ * From `lg` up, the same dark sidebar as the owner replaces the bottom bar,
+ * so the space is usable on a desktop instead of a stretched phone column.
+ */
 export function SupervisorShell({ children }: { children: ReactNode }) {
   const { m } = useT(shell);
+  const { farm } = useSession();
   const pathname = usePathname();
+  const lotsMatch = ["/superviseur/lots", "/superviseur/enclos"];
+  const meMatch = ["/superviseur/moi", "/superviseur/synchronisation", "/superviseur/preparation", "/compte/profil"];
   const items: NavItem[] = [
     { href: "/superviseur", label: m.nav.day, icon: <CalendarCheck2 />, exact: true },
-    { href: "/superviseur/lots", label: m.nav.lots, icon: <Egg /> },
-    { href: "/superviseur/journal", label: m.nav.entry, icon: <ClipboardPen /> },
+    { href: "/superviseur/lots", label: m.nav.lots, icon: <Egg />, match: lotsMatch },
+    { href: "/superviseur/journal", label: m.nav.entry, icon: <ClipboardPen />, match: ["/superviseur/sante", "/superviseur/pertes"] },
     { href: "/notifications", label: m.nav.alerts, icon: <TriangleAlert /> },
-    { href: "/superviseur/moi", label: m.nav.me, icon: <UserRound /> },
+    { href: "/superviseur/moi", label: m.nav.me, icon: <UserRound />, match: meMatch },
   ];
-  const activeFor = (it: NavItem) =>
-    it.href === "/superviseur/moi" ? ["/superviseur/moi", "/superviseur/synchronisation", "/superviseur/preparation", "/compte/profil"].some((p) => pathname.startsWith(p)) : it.href === "/superviseur/lots" ? pathname.startsWith("/superviseur/lots") || pathname.startsWith("/superviseur/enclos") : isActive(pathname, it);
+  const groups: NavGroup[] = [
+    { items: [{ href: "/superviseur", label: m.nav.day, icon: <CalendarCheck2 />, exact: true }] },
+    {
+      label: m.nav.groupEntries,
+      items: [
+        { href: "/superviseur/journal", label: m.nav.entry, icon: <ClipboardPen /> },
+        { href: "/superviseur/sante/acte", label: m.nav.healthAct, icon: <HeartPulse /> },
+        { href: "/superviseur/pertes/nouvelle", label: m.nav.loss, icon: <Skull /> },
+        { href: "/superviseur/lots/installer", label: m.nav.install, icon: <PackageOpen /> },
+      ],
+    },
+    {
+      label: m.nav.groupFollow,
+      items: [
+        { href: "/superviseur/lots", label: m.nav.lots, icon: <Egg />, match: ["/superviseur/enclos"], exclude: ["/superviseur/lots/installer"] },
+        { href: "/notifications", label: m.nav.alerts, icon: <TriangleAlert /> },
+      ],
+    },
+    {
+      label: m.nav.groupOffline,
+      items: [
+        { href: "/superviseur/preparation", label: m.nav.prepare, icon: <CloudDownload /> },
+        { href: "/superviseur/synchronisation", label: m.nav.sync, icon: <RefreshCw /> },
+      ],
+    },
+  ];
+
   return (
-    <div className="min-h-dvh bg-surface pb-[76px] text-body-lg">
+    <div className="min-h-dvh bg-surface pb-[76px] text-body-lg lg:pb-0">
       <SkipLink />
-      <DemoBanner />
-      <header className="sticky top-0 z-40 border-b border-outline-variant bg-surface/95 backdrop-blur">
-        <div className="mx-auto flex h-16 max-w-3xl items-center gap-2 px-3">
-          <BrandMark href="/superviseur" compact />
-          <div className="min-w-0 flex-1">
-            <FarmSwitcher />
+      <aside aria-label={m.menu} className="fixed inset-y-0 left-0 z-40 hidden w-[268px] lg:block">
+        <Sidebar groups={groups} homeHref="/superviseur" userHref="/superviseur/moi" />
+      </aside>
+      <div className={SIDEBAR_W}>
+        <DemoBanner />
+        {/* Phone header */}
+        <header className="sticky top-0 z-30 border-b border-outline-variant bg-surface/95 backdrop-blur lg:hidden">
+          <div className="mx-auto flex h-16 max-w-3xl items-center gap-2 px-3">
+            <BrandMark href="/superviseur" compact />
+            <div className="min-w-0 flex-1">
+              <FarmSwitcher />
+            </div>
+            <SyncBadge queueHref="/superviseur/synchronisation" compact />
+            <NotificationBell />
           </div>
-          <SyncBadge queueHref="/superviseur/synchronisation" compact />
-          <NotificationBell />
-        </div>
-      </header>
-      <main id="main" className="mx-auto w-full max-w-3xl px-4 py-5">
-        {children}
-      </main>
-      <nav aria-label={m.menu} className="fixed inset-x-0 bottom-0 z-50 border-t border-outline-variant bg-surface-lowest/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
+        </header>
+        {/* Desktop header */}
+        <header className="sticky top-0 z-30 hidden h-16 items-center gap-2 border-b border-outline-variant bg-surface/90 px-8 backdrop-blur lg:flex">
+          <div className="min-w-0 flex-1">
+            <HeaderTrail groups={groups} root={farm?.name ?? ""} rootHref="/superviseur" />
+          </div>
+          <div className="flex items-center gap-2">
+            <LanguageToggle />
+            <SyncBadge queueHref="/superviseur/synchronisation" />
+            <NotificationBell />
+            <ThemeToggle />
+            <UserMenu />
+          </div>
+        </header>
+        <main id="main" className="mx-auto w-full max-w-3xl px-4 py-5 lg:max-w-[1200px] lg:px-8 lg:py-8">
+          {children}
+        </main>
+      </div>
+      <nav aria-label={m.menu} className="fixed inset-x-0 bottom-0 z-50 border-t border-outline-variant bg-surface-lowest/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden">
         <ul className="mx-auto grid h-[68px] max-w-3xl grid-cols-5">
           {items.map((it) => {
-            const active = activeFor(it);
+            const active = isActive(pathname, it);
             return (
               <li key={it.href}>
                 <Link href={it.href} aria-current={active ? "page" : undefined} className={cn("flex h-full flex-col items-center justify-center gap-1 text-label-sm font-semibold transition-app", active ? "text-primary" : "text-on-surface-variant")}>

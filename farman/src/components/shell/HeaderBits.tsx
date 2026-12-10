@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { Bell, Check, ChevronDown, LogOut, RotateCcw, UserRound } from "lucide-react";
+import { Bell, Check, ChevronDown, ChevronsUpDown, LogOut, RotateCcw, UserRound } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { useDb, resetDb } from "@/lib/mock/db";
 import { useSession } from "@/lib/session";
@@ -85,6 +85,106 @@ export function FarmSwitcher() {
   );
 }
 
+/** "Active farm" block of the dark sidebar (Bolt organisation). */
+export function SidebarFarm({ platform }: { platform?: boolean }) {
+  const { farm, session, selectFarm } = useSession();
+  const { m } = useT(shell);
+  const c = useT(common).m;
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const ref = useOutside(open, () => setOpen(false));
+  const farms = useDb(
+    (db) =>
+      db.memberships
+        .filter((x) => x.userId === session?.userId && x.active)
+        .map((x) => ({ m: x, f: db.farms.find((f) => f.id === x.farmId)! })),
+    [session?.userId],
+  );
+  const box = "rounded-md border border-white/15 bg-white/[0.06] p-3";
+  if (platform)
+    return (
+      <div className={box}>
+        <p className="text-label-sm font-semibold uppercase tracking-[0.14em] text-sidebar-muted">{m.farm.platformHint}</p>
+        <p className="mt-1 font-serif text-title-md text-white">{m.farm.platform}</p>
+      </div>
+    );
+  if (!farm) return null;
+  const many = (farms?.length ?? 0) > 1;
+  const label = (
+    <span className="min-w-0 flex-1 text-left">
+      <span className="block truncate font-serif text-title-md text-white">{farm.name}</span>
+      <span className="block font-mono text-label-sm text-sidebar-muted">
+        {farm.city} · FCFA
+      </span>
+    </span>
+  );
+  return (
+    <div ref={ref} className="relative">
+      <div className={box}>
+        <p className="text-label-sm font-semibold uppercase tracking-[0.14em] text-sidebar-muted">{m.farm.current}</p>
+        {many ? (
+          <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-haspopup="menu" aria-label={m.farm.switch} className="mt-1 flex min-h-11 w-full items-center gap-2 rounded transition-app hover:bg-white/[0.06]">
+            {label}
+            <ChevronsUpDown className="size-4 shrink-0 text-sidebar-muted" />
+          </button>
+        ) : (
+          <div className="mt-1 flex min-h-11 items-center">{label}</div>
+        )}
+      </div>
+      {open && many && (
+        <div role="menu" className="absolute inset-x-0 top-full z-50 mt-2 rounded-md border border-outline-variant bg-surface-lowest p-2 text-on-surface shadow-overlay">
+          <p className="px-2 pb-1 text-label-sm text-on-surface-variant">{m.farm.switch}</p>
+          {farms!.map(({ m: mb, f }) => (
+            <button
+              key={f.id}
+              role="menuitem"
+              type="button"
+              onClick={() => {
+                setOpen(false);
+                router.push(selectFarm(f.id));
+              }}
+              className="flex w-full items-center justify-between gap-2 rounded px-2 py-2.5 text-left transition-app hover:bg-surface-low"
+            >
+              <span>
+                <span className="block font-semibold">{f.name}</span>
+                <span className="block text-body-sm text-on-surface-variant">
+                  {c.roles[mb.role]} · {c.farmStatus[f.status]}
+                </span>
+              </span>
+              {f.id === farm.id && <Check className="size-4 text-success" />}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** User card at the bottom of the dark sidebar. */
+export function SidebarUser({ href }: { href: string }) {
+  const { user, role } = useSession();
+  const c = useT(common).m;
+  if (!user) return null;
+  return (
+    <Link href={href} className="flex items-center gap-3 rounded-md bg-white/[0.06] p-2.5 transition-app hover:bg-white/10">
+      <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-terracotta font-mono text-label-md font-bold text-white">{initialsOf(user.name)}</span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-label-lg font-semibold text-white">{user.name}</span>
+        {role && <span className="block text-label-sm text-sidebar-muted">{c.roles[role]}</span>}
+      </span>
+    </Link>
+  );
+}
+
+function initialsOf(name: string) {
+  return name
+    .split(/\s+/)
+    .map((p) => p[0])
+    .slice(0, 2)
+    .join("")
+    .toUpperCase();
+}
+
 export function NotificationBell() {
   const { session } = useSession();
   const { m, f } = useT(shell);
@@ -106,12 +206,7 @@ export function UserMenu() {
   const [open, setOpen] = useState(false);
   const ref = useOutside(open, () => setOpen(false));
   if (!user) return null;
-  const initials = user.name
-    .split(/\s+/)
-    .map((p) => p[0])
-    .slice(0, 2)
-    .join("")
-    .toUpperCase();
+  const initials = initialsOf(user.name);
   return (
     <div ref={ref} className="relative">
       <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label={user.name} className="flex size-10 items-center justify-center rounded-full bg-terracotta font-mono text-label-md font-bold text-white transition-app hover:brightness-110">

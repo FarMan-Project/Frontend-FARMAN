@@ -34,8 +34,14 @@ export default function PenDetail() {
         farm: db.farms.find((f) => f.id === s.farmId)!,
         batches,
         occ: penOccupancy(pen, db.batches),
-        last: db.journal.filter((j) => j.penId === id).sort((a, z) => z.recordedAt.localeCompare(a.recordedAt)).slice(0, 6),
-        dues: db.healthDues.filter((d) => ids.has(d.batchId) && d.status === "expected").sort((a, z) => a.dueDate.localeCompare(z.dueDate)).slice(0, 5),
+        last: db.journal
+          .filter((j) => j.penId === id)
+          .sort((a, z) => z.recordedAt.localeCompare(a.recordedAt))
+          .slice(0, 6),
+        dues: db.healthDues
+          .filter((d) => ids.has(d.batchId) && d.status === "expected")
+          .sort((a, z) => a.dueDate.localeCompare(z.dueDate))
+          .slice(0, 5),
       };
     },
     [id],
@@ -62,54 +68,66 @@ export default function PenDetail() {
       <Card className="p-4">
         <OccupancyBar value={data.occ} capacity={data.pen.capacity} label={p.occupancy} />
       </Card>
-      <Card>
-        <CardHeader title={p.batches} />
-        {data.batches.length === 0 ? (
-          <p className="p-5 text-body-lg text-on-surface-variant">{p.noBatch}</p>
-        ) : (
-          <ul className="divide-y divide-outline-variant">
-            {data.batches.map((b) => (
-              <li key={b.id}>
-                <Link href={`/superviseur/lots/${b.id}`} className="flex min-h-16 items-center gap-3 px-5 py-3">
-                  <span className="flex-1">
-                    <span className="block font-mono font-semibold">{b.code}</span>
-                    <span className="block text-body-md text-on-surface-variant">
-                      {formatAge(ageInDays(b.hatchDate, today), lang)} · {formatNumber(b.currentCount, lang)} · {b.name}
+      <div className="grid gap-5 lg:grid-cols-2 lg:items-start">
+        <div className="space-y-5">
+          <Card>
+            <CardHeader title={p.batches} />
+            {data.batches.length === 0 ? (
+              <p className="p-5 text-body-lg text-on-surface-variant">{p.noBatch}</p>
+            ) : (
+              <ul className="divide-y divide-outline-variant">
+                {data.batches.map((b) => (
+                  <li key={b.id}>
+                    <Link href={`/superviseur/lots/${b.id}`} className="flex min-h-16 items-center gap-3 px-5 py-3">
+                      <span className="flex-1">
+                        <span className="block font-mono font-semibold">{b.code}</span>
+                        <span className="block text-body-md text-on-surface-variant">
+                          {formatAge(ageInDays(b.hatchDate, today), lang)} · {formatNumber(b.currentCount, lang)} · {b.name}
+                        </span>
+                      </span>
+                      <StatusPill tone={batchStateTone(b.state)}>{c.batchState[b.state]}</StatusPill>
+                      <ChevronRight className="size-5 text-on-surface-variant" />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
+          <Card>
+            <CardHeader title={p.dues} />
+            {data.dues.length === 0 ? (
+              <p className="p-5 text-body-lg text-on-surface-variant">{p.noDues}</p>
+            ) : (
+              <ul className="divide-y divide-outline-variant">
+                {data.dues.map((d) => (
+                  <li key={d.id} className="flex items-center justify-between px-5 py-3">
+                    <span>
+                      <span className="block font-semibold">{d.label}</span>
+                      <span className="font-mono text-body-sm text-on-surface-variant">{formatDate(d.dueDate)}</span>
                     </span>
-                  </span>
-                  <StatusPill tone={batchStateTone(b.state)}>{c.batchState[b.state]}</StatusPill>
-                  <ChevronRight className="size-5 text-on-surface-variant" />
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Card>
-      <Card>
-        <CardHeader title={p.dues} />
-        <ul className="divide-y divide-outline-variant">
-          {data.dues.map((d) => (
-            <li key={d.id} className="flex items-center justify-between px-5 py-3">
-              <span>
-                <span className="block font-semibold">{d.label}</span>
-                <span className="font-mono text-body-sm text-on-surface-variant">{formatDate(d.dueDate)}</span>
-              </span>
-              <StatusPill tone={d.dueDate < today ? "error" : d.dueDate === today ? "warning" : "neutral"}>{formatDate(d.dueDate)}</StatusPill>
-            </li>
-          ))}
-        </ul>
-      </Card>
-      <Card>
-        <CardHeader title={p.last} />
-        <ul className="divide-y divide-outline-variant">
-          {data.last.map((j) => (
-            <li key={j.id} className="flex items-center justify-between px-5 py-3 text-body-md">
-              <span className="font-semibold">{c.journalType[j.type]}</span>
-              <span className="font-mono text-on-surface-variant">{formatDate(j.activityDate)}</span>
-            </li>
-          ))}
-        </ul>
-      </Card>
+                    <StatusPill tone={d.dueDate < today ? "error" : d.dueDate === today ? "warning" : "neutral"}>{formatDate(d.dueDate)}</StatusPill>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
+        </div>
+        <Card>
+          <CardHeader title={p.last} />
+          {data.last.length === 0 ? (
+            <p className="p-5 text-body-lg text-on-surface-variant">{p.noEntries}</p>
+          ) : (
+            <ul className="divide-y divide-outline-variant">
+              {data.last.map((j) => (
+                <li key={j.id} className="flex items-center justify-between px-5 py-3 text-body-md">
+                  <span className="font-semibold">{c.journalType[j.type]}</span>
+                  <span className="font-mono text-on-surface-variant">{formatDate(j.activityDate)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      </div>
     </div>
   );
 }

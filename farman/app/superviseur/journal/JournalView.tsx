@@ -24,7 +24,7 @@ import type { JournalType } from "@/lib/domain/types";
 function Section({ icon, title, status, children, onSave, busy, saveLabel }: { icon: ReactNode; title: string; status: "none" | "pending" | "done"; children: ReactNode; onSave: () => void; busy?: boolean; saveLabel: string }) {
   const { m } = useT(sup);
   return (
-    <section className={cn("rounded-md border bg-surface-lowest", status === "done" ? "border-success/40" : status === "pending" ? "border-tertiary/40" : "border-outline-variant")}>
+    <section className={cn("flex flex-col rounded-md border bg-surface-lowest", status === "done" ? "border-success/40" : status === "pending" ? "border-tertiary/40" : "border-outline-variant")}>
       <header className="flex items-center justify-between gap-3 border-b border-outline-variant px-4 py-3">
         <h2 className="flex items-center gap-2 font-serif text-headline-sm">
           <span className="text-terracotta">{icon}</span> {title}
@@ -40,9 +40,9 @@ function Section({ icon, title, status, children, onSave, busy, saveLabel }: { i
           </StatusPill>
         )}
       </header>
-      <div className="space-y-4 p-4">
+      <div className="flex flex-1 flex-col gap-4 p-4">
         {children}
-        <Button size="lg" full variant={status === "none" ? "primary" : "secondary"} loading={busy} onClick={onSave}>
+        <Button size="lg" full className="mt-auto" variant={status === "none" ? "primary" : "secondary"} loading={busy} onClick={onSave}>
           {saveLabel}
         </Button>
       </div>
@@ -188,7 +188,7 @@ export function JournalView() {
       {!batch ? (
         <EmptyState title={j.noBatch} />
       ) : (
-        <div className="space-y-4">
+        <div className="grid gap-4 lg:grid-cols-2">
           <Section icon={<Wheat className="size-5" />} title={j.feed.title} status={statusOf("feed")} busy={busy === "feed"} saveLabel={j.save} onSave={() => save("feed", { feedItemId, feedKg: feedKg ?? lastFeed?.feedKg }, () => setFeedKg(null))}>
             <Field label={j.feed.item}>
               <Select value={feedItemId} onChange={(e) => setFeedItem(e.target.value)}>

@@ -48,6 +48,9 @@
   --c-sage: #9ba781;
   --c-sand: #d9c2a2;
   --c-cream: #f6eee3;
+  /* App sidebar (Bolt organisation, Stitch colours). */
+  --c-sidebar: #22364e;
+  --c-sidebar-muted: #b4c8e6;
   --shadow-overlay: 0 8px 24px rgba(32, 27, 20, 0.12);
   color-scheme: light;
 }
@@ -92,6 +95,8 @@
   --c-outline-variant: #44474d;
   --c-inverse-surface: #ece1d5;
   --c-inverse-on-surface: #352f28;
+  --c-sidebar: #0f1a27;
+  --c-sidebar-muted: #9fb2cf;
   --shadow-overlay: 0 8px 24px rgba(0, 0, 0, 0.45);
   color-scheme: dark;
 }
@@ -144,6 +149,8 @@
   --color-sage: var(--c-sage);
   --color-sand: var(--c-sand);
   --color-cream: var(--c-cream);
+  --color-sidebar: var(--c-sidebar);
+  --color-sidebar-muted: var(--c-sidebar-muted);
 
   --radius-sm: 4px;
   --radius: 8px;
