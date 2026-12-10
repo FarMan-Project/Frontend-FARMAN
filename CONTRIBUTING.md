@@ -94,7 +94,7 @@ Vérifiez aussi votre écran avec `npm run dev` : en clair et en sombre, en fran
 4. Corrigez ce qui est demandé en poussant de nouveaux commits sur la même branche. La pull request se met à jour toute seule.
 5. Après la relecture, fusionnez la pull request dans `dev`; votre branche peut ensuite être supprimée.
 
-Vercel crée un aperçu en ligne pour chaque branche poussée, si le dépôt est relié à Vercel. Le lien apparaît dans la pull request : c'est pratique pour faire tester votre écran.
+Le workflow GitHub Actions `.github/workflows/vercel-deploy.yml` déploie `dev` en aperçu et `main` en production. Les autres branches ne sont pas déployées automatiquement.
 
 ## Passage en production
 
