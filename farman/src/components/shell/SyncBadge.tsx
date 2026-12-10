@@ -24,7 +24,8 @@ export function useSyncState() {
 }
 
 /** Always-visible network and sync state (Pages §4). Never says "success" for offline saves. */
-export function SyncBadge({ queueHref, compact }: { queueHref: string; compact?: boolean }) {
+/** `iconOnPhone` : libellé masqué visuellement sous sm (reste lu par les lecteurs d'écran), pour les en-têtes étroits. */
+export function SyncBadge({ queueHref, compact, iconOnPhone }: { queueHref: string; compact?: boolean; iconOnPhone?: boolean }) {
   const { m, f } = useT(common);
   const { ctx } = useSession();
   const { online, pending, sending, problems, lastSuccess } = useSyncState();
@@ -49,12 +50,13 @@ export function SyncBadge({ queueHref, compact }: { queueHref: string; compact?:
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
         className={cn(
-          "inline-flex h-9 items-center gap-1.5 rounded-full border px-3 text-label-sm font-semibold transition-app",
+          "inline-flex h-9 items-center gap-1.5 rounded-full border text-label-sm font-semibold transition-app",
+          iconOnPhone ? "px-2.5 sm:px-3" : "px-3",
           state === "offline" ? "border-warning bg-warning-container text-on-warning-container" : "border-outline-variant bg-surface-lowest text-on-surface hover:bg-surface-low",
         )}
       >
         <Icon className={cn("size-3.5", state === "syncing" && "animate-spin")} aria-hidden />
-        <span>{label}</span>
+        <span className={cn(iconOnPhone && "sr-only sm:not-sr-only")}>{label}</span>
         {pending > 0 && <span className="rounded-full bg-tertiary px-1.5 font-mono text-on-tertiary">{pending}</span>}
         {problems > 0 && <span className="rounded-full bg-error px-1.5 font-mono text-on-error">!</span>}
         {!compact && pending === 0 && lastSuccess && <span className="hidden font-normal text-on-surface-variant lg:inline">· {formatTime(lastSuccess)}</span>}

@@ -12,7 +12,8 @@ Le MVP tourne entièrement dans le navigateur avec des données simulées : un s
 | `design/` | Références de conception : maquettes Stitch et prototype Bolt. |
 | `.github/workflows/` | CI (types, lint, tests, build), publication de l'image Docker, déploiement Yowyob. |
 | `CONTRIBUTING.md` | Règles de contribution : branches, pull requests vers `dev`. |
-| `*.pdf` | Cahier des charges, workflows révisés, audit et plan du MVP P0. |
+| `Guide d'utilisation - FarMan.pdf` | Guide pour les utilisateurs : propriétaire, superviseur, super-administrateur. |
+| `Cahier des charges - FarMan revise.pdf`, `Workflows revises - Farman.pdf` | Spécifications fonctionnelles du projet. |
 
 ## Démarrer
 

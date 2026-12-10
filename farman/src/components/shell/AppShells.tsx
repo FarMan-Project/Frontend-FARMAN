@@ -208,14 +208,14 @@ function DesktopShell({ groups, queueHref, homeHref, userHref, children, platfor
             <Menu className="size-5" />
           </button>
           <div className="min-w-0 flex-1">
-            <span className="lg:hidden">{platform ? <span className="font-serif text-headline-sm">{m.farm.platform}</span> : <FarmSwitcher />}</span>
+            <div className="min-w-0 lg:hidden">{platform ? <span className="block truncate font-serif text-headline-sm">{m.farm.platform}</span> : <FarmSwitcher />}</div>
             <span className="hidden lg:block">
               <HeaderTrail groups={groups} root={platform ? m.farm.platform : (farm?.name ?? "")} rootHref={homeHref} />
             </span>
           </div>
           <div className="flex items-center gap-1 sm:gap-2">
             <LanguageToggle className="hidden sm:inline-flex" />
-            {!platform && <SyncBadge queueHref={queueHref} />}
+            {!platform && <SyncBadge queueHref={queueHref} iconOnPhone />}
             <NotificationBell />
             <ThemeToggle />
             <UserMenu />

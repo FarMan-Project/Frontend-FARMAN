@@ -49,9 +49,9 @@ export function FarmSwitcher() {
   if (!farm) return null;
   return (
     <div ref={ref} className="relative min-w-0">
-      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-haspopup="menu" className="flex min-w-0 items-center gap-2 rounded px-2 py-1 transition-app hover:bg-surface-high">
+      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-haspopup="menu" className="flex min-w-0 max-w-full items-center gap-2 rounded px-2 py-1 transition-app hover:bg-surface-high">
         <span className="min-w-0 text-left">
-          <span className="block text-label-sm text-on-surface-variant">{m.farm.current}</span>
+          <span className="block truncate text-label-sm text-on-surface-variant">{m.farm.current}</span>
           <span className="block truncate font-serif text-headline-sm leading-tight sm:text-headline-md">{farm.name}</span>
         </span>
         {(farms?.length ?? 0) > 1 && <ChevronDown className="size-4 shrink-0 text-on-surface-variant" />}

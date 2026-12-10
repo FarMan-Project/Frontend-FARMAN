@@ -34,8 +34,10 @@ export function ThemeToggle({ className }: { className?: string }) {
 export function LanguageToggle({ className, inverse }: { className?: string; inverse?: boolean }) {
   const { lang, setLang } = useLang();
   const { m } = useT(shell);
+  // cn() ne fusionne pas les classes : un « hidden » passé par l'appelant doit remplacer inline-flex, sinon il est sans effet.
+  const hiddenByDefault = className?.split(/\s+/).includes("hidden");
   return (
-    <div role="group" aria-label={m.lang.label} className={cn("inline-flex h-9 items-center rounded-full border p-0.5 text-label-sm font-semibold", inverse ? "border-white/20" : "border-outline-variant", className)}>
+    <div role="group" aria-label={m.lang.label} className={cn(!hiddenByDefault && "inline-flex", "h-9 items-center rounded-full border p-0.5 text-label-sm font-semibold", inverse ? "border-white/20" : "border-outline-variant", className)}>
       {(["fr", "en"] as const).map((l) => (
         <button
           key={l}
