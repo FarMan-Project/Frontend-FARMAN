@@ -14,11 +14,15 @@ Le MVP tourne entièrement dans le navigateur avec des données simulées : un s
 | `CONTRIBUTING.md` | Règles de contribution : branches, pull requests vers `dev`. |
 | `Guide d'utilisation - FarMan.pdf` | Guide pour les utilisateurs : propriétaire, superviseur, super-administrateur. |
 | `Cahier des charges - FarMan revise.pdf`, `Workflows revises - Farman.pdf` | Spécifications fonctionnelles du projet. |
+# FarMan — Frontend
+
+Interface web du MVP FarMan, une plateforme de gestion d’élevage avicole. L’application se trouve dans `farman-web/` et utilise actuellement des données simulées.
 
 ## Démarrer
 
 ```bash
 cd farman
+cd farman-web
 npm install
 npm run dev
 ```
@@ -46,3 +50,17 @@ La CI GitHub lance les mêmes commandes sur chaque pull request.
 ## Contribuer
 
 Les branches de travail partent de `dev` et reviennent dans `dev` par pull request. `dev` est ensuite fusionnée dans `main`. Tout est décrit dans [`CONTRIBUTING.md`](CONTRIBUTING.md).
+Ouvrez ensuite [http://localhost:3000](http://localhost:3000).
+
+Pour vérifier le projet avant une pull request :
+
+```bash
+npm run lint
+npm run build
+```
+
+## Documentation
+
+- [Présentation de l’application](farman-web/README.md)
+- [Guide de contribution](CONTRIBUTING.md)
+- [Système de design](design/stitch/farman_design_system.md)

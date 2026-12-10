@@ -7,13 +7,13 @@ Ce document explique comment travailler à plusieurs sur le dépôt sans casser 
 | Branche | Rôle | Qui y pousse |
 |---|---|---|
 | `main` | Version stable, déployée en production sur Vercel. | Personne directement. Elle ne reçoit que des fusions depuis `dev`, faites par le responsable du dépôt. |
-| `dev` | Branche d'intégration : on y réunit le travail de chacun avant de le passer en production. | Personne directement. Elle ne reçoit que des pull requests. |
+| `dev` | Branche d'intégration : on y réunit le travail de chacun avant de le passer en production. | Les contributeurs peuvent pousser directement ou ouvrir une pull request. |
 | `feature/…`, `fix/…` | Votre branche de travail, une par tâche. | Vous. |
 
-Le chemin d'une modification est donc toujours le suivant :
+Pour un travail isolé, partez de `dev`, puis envoyez vos changements directement sur `dev` ou par pull request :
 
 ```
-votre branche  ──(pull request)──▶  dev  ──(fusion après validation)──▶  main
+votre branche  ──(push ou pull request)──▶  dev  ──(pull request)──▶  main
 ```
 
 ## Démarrer une tâche
@@ -25,11 +25,13 @@ votre branche  ──(pull request)──▶  dev  ──(fusion après validati
    git pull origin dev
    ```
 
-2. Créez votre branche **à partir de `dev`**, jamais à partir de `main` :
+2. Pour un travail isolé, créez votre branche **à partir de `dev`**, jamais de `main` :
 
    ```bash
    git checkout -b feature/journal-saisie
    ```
+
+   Les petits changements peuvent être faits et poussés directement sur `dev`.
 
 ### Nommer sa branche
 
@@ -68,7 +70,7 @@ votre branche  ──(pull request)──▶  dev  ──(fusion après validati
 
 - Ne commitez jamais de secrets (`.env`, clés, mots de passe), ni les dossiers `node_modules/` ou `.next/`.
 
-## Avant d'ouvrir une pull request
+## Vérifier ses changements
 
 L'application se trouve dans le dossier `farman/`. Vérifiez que ces quatre commandes passent sans erreur :
 
@@ -84,18 +86,18 @@ La CI GitHub relance ces commandes sur chaque pull request.
 
 Vérifiez aussi votre écran avec `npm run dev` : en clair et en sombre, en français et en anglais, sur ordinateur et sur mobile.
 
-## Ouvrir la pull request
+## Ouvrir une pull request (facultatif)
 
-1. Sur GitHub, ouvrez une pull request de votre branche **vers `dev`**. Ne la dirigez pas vers `main`.
+1. Sur GitHub, ouvrez une pull request de votre branche **vers `dev`** pour faire relire ou tester vos changements. Ne la dirigez pas vers `main`.
 2. Dans la description, indiquez :
    - ce qui a changé et pourquoi ;
    - les workflows concernés (PR-xx, SU-xx…) et la maquette Stitch de référence ;
    - une capture d'écran si l'interface a changé.
 3. Demandez une relecture à un membre de l'équipe.
 4. Corrigez ce qui est demandé en poussant de nouveaux commits sur la même branche. La pull request se met à jour toute seule.
-5. Une fois la pull request approuvée, elle est fusionnée dans `dev` et votre branche peut être supprimée.
+5. Après la relecture, fusionnez la pull request dans `dev`; votre branche peut ensuite être supprimée.
 
-Vercel crée un aperçu en ligne pour chaque branche poussée, si le dépôt est relié à Vercel. Le lien apparaît dans la pull request : c'est pratique pour faire tester votre écran.
+Le workflow GitHub Actions `.github/workflows/vercel-deploy.yml` déploie `dev` en aperçu et `main` en production. Les autres branches ne sont pas déployées automatiquement.
 
 ## Passage en production
 
@@ -121,5 +123,5 @@ git checkout -b feature/ma-tache
 # … travail, commits …
 cd farman && npm run typecheck && npm run lint && npm run test && npm run build && cd ..
 git push -u origin feature/ma-tache
-# → pull request vers dev sur GitHub
+# → pull request facultative vers dev sur GitHub
 ```
