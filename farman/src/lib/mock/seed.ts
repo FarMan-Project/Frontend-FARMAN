@@ -1,0 +1,535 @@
+import type { Batch, DB, HealthDue, Item, JournalEntry, Vocation } from "@/lib/domain/types";
+import { batchCode, categoryForAge } from "@/lib/domain/rules";
+import { addDays, todayISO } from "@/lib/format";
+import { applyMovement, defaultSettings, defaultUnits } from "./server";
+import { rng, uid } from "./util";
+
+export const DEMO_PASSWORD = "farman2026";
+
+export const DEMO_ACCOUNTS = {
+  admin: "admin@farman.cm",
+  owner: "proprietaire@farman.cm",
+  supervisor: "superviseur@farman.cm",
+  supervisor2: "superviseur2@farman.cm",
+  suspended: "est@farman.cm",
+} as const;
+
+const iso = (date: string, h = 7, m = 30) => {
+  const d = new Date(`${date}T00:00:00`);
+  d.setHours(h, m, 0, 0);
+  return d.toISOString();
+};
+
+function emptyDb(): DB {
+  return {
+    version: 3,
+    seededAt: new Date().toISOString(),
+    farms: [],
+    farmStatusChanges: [],
+    users: [],
+    memberships: [],
+    invitations: [],
+    lines: [],
+    pens: [],
+    assignments: [],
+    categories: [],
+    breeds: [],
+    units: [],
+    lossCauses: [],
+    items: [],
+    suppliers: [],
+    balances: [],
+    stockLots: [],
+    movements: [],
+    receipts: [],
+    chickReceipts: [],
+    batches: [],
+    batchEvents: [],
+    journal: [],
+    healthDues: [],
+    healthActs: [],
+    losses: [],
+    outputStock: [],
+    customers: [],
+    sales: [],
+    alerts: [],
+    notifications: [],
+    anomalies: [],
+    audit: [],
+    contactRequests: [],
+    serverOps: [],
+    sequences: {},
+  };
+}
+
+function addReferenceData(db: DB, farmId: string) {
+  const cat = (name: string, vocation: Vocation, min: number, max: number, minW?: number, maxW?: number) =>
+    db.categories.push({ id: uid("cat"), farmId, name, vocation, minAgeDays: min, maxAgeDays: max, minWeightG: minW, maxWeightG: maxW, version: 1, archived: false });
+  cat("Poussin", "layer_eggs", 0, 35, 40, 350);
+  cat("Poulette", "layer_eggs", 36, 125, 350, 1500);
+  cat("Pondeuse", "layer_eggs", 126, 560, 1500, 2100);
+  cat("Réformée", "layer_eggs", 561, 9999);
+  cat("Démarrage", "broiler", 0, 14, 40, 480);
+  cat("Croissance", "broiler", 15, 28, 400, 1500);
+  cat("Finition", "broiler", 29, 70, 1300, 3200);
+  cat("Poussin reproducteur", "layer_chicks", 0, 140, 40, 1500);
+  cat("Reproductrice", "layer_chicks", 141, 9999, 1500, 2300);
+  cat("Poussin chair repro", "broiler_chicks", 0, 140);
+  cat("Reproducteur chair", "broiler_chicks", 141, 9999);
+
+  const breed = (name: string, vocation: Vocation) => {
+    const id = uid("brd");
+    db.breeds.push({ id, farmId, name, vocation, archived: false });
+    return id;
+  };
+  const breeds = {
+    isa: breed("ISA Brown", "layer_eggs"),
+    lohmann: breed("Lohmann Brown", "layer_eggs"),
+    cobb: breed("Cobb 500", "broiler"),
+    ross: breed("Ross 308", "broiler"),
+    isaRepro: breed("ISA Brown parentale", "layer_chicks"),
+  };
+  db.units.push(...defaultUnits(farmId));
+  const cause = (label: string, appliesTo: DB["lossCauses"][number]["appliesTo"]) => {
+    const id = uid("cau");
+    db.lossCauses.push({ id, farmId, label, appliesTo, archived: false });
+    return id;
+  };
+  const causes = {
+    disease: cause("Maladie suspectée", ["birds"]),
+    heat: cause("Coup de chaleur", ["birds"]),
+    crush: cause("Étouffement / écrasement", ["birds"]),
+    predator: cause("Prédateur", ["birds"]),
+    unknown: cause("Cause inconnue", ["birds"]),
+    handling: cause("Manipulation", ["eggs_broken"]),
+    transport: cause("Transport", ["eggs_broken"]),
+    humidity: cause("Humidité", ["spoiled_input"]),
+    expiry: cause("Péremption", ["spoiled_input"]),
+    theft: cause("Vol constaté", ["theft"]),
+  };
+  return { breeds, causes };
+}
+
+function feedNeedKg(b: Batch, age: number): number {
+  if (b.vocation === "broiler") return (Math.min(190, 20 + age * 4.2) / 1000) * b.currentCount;
+  if (age < 36) return ((10 + age * 1.2) / 1000) * b.currentCount;
+  if (age < 126) return ((60 + (age - 36) * 0.6) / 1000) * b.currentCount;
+  return 0.115 * b.currentCount;
+}
+
+function weightG(b: Batch, age: number, r: () => number): number {
+  const base = b.vocation === "broiler" ? 42 + 3.0 * Math.pow(age, 1.82) : Math.min(1950, 40 + age * 12.5);
+  return base * (0.97 + r() * 0.06);
+}
+
+function layingRate(ageDays: number): number {
+  const w = ageDays / 7;
+  if (w < 18.5) return 0;
+  if (w < 25) return Math.min(0.9, (w - 18.5) * 0.15);
+  return Math.max(0.6, 0.93 - (w - 25) * 0.004);
+}
+
+interface FarmBuild {
+  farmId: string;
+  ownerId: string;
+  items: Record<string, Item>;
+  supplierIds: string[];
+  customerIds: string[];
+  causes: ReturnType<typeof addReferenceData>["causes"];
+}
+
+function simulate(
+  db: DB,
+  fb: FarmBuild,
+  batches: { batch: Batch; lastDayOffset: number; author: string; spike?: number }[],
+  today: string,
+  days: number,
+  seed: number,
+) {
+  const r = rng(seed);
+  const { farmId, items } = fb;
+  const priceOf: Record<string, [number, number]> = {
+    ponte: [305, 340],
+    poulette: [325, 350],
+    demarrage: [420, 455],
+    croissance: [380, 405],
+    finition: [360, 385],
+  };
+  const stopFinitionFrom = addDays(today, -6);
+
+  for (let d = days; d >= 0; d--) {
+    const date = addDays(today, -d);
+    // Daily journal per batch
+    for (const spec of batches) {
+      const b = spec.batch;
+      if (date < b.installedAt || d < spec.lastDayOffset) continue;
+      const age = Math.round((Date.parse(date) - Date.parse(b.hatchDate)) / 86400000);
+      const at = iso(date, 7 + Math.floor(r() * 3), Math.floor(r() * 59));
+      const base = { farmId, batchId: b.id, penId: b.penId, activityDate: date, recordedAt: at, author: spec.author };
+      // Feed
+      const key =
+        b.vocation === "broiler" ? (age < 14 ? "demarrage" : age < 28 ? "croissance" : "finition") : age < 126 ? "poulette" : "ponte";
+      const item = items[key];
+      const kg = Math.round(feedNeedKg(b, age) * (0.96 + r() * 0.08));
+      const bal = db.balances.find((x) => x.itemId === item.id);
+      if ((bal?.quantity ?? 0) < kg * 4 && !(key === "finition" && date >= stopFinitionFrom)) {
+        const [lo, hi] = priceOf[key];
+        const q = Math.max(500, Math.round((kg * 12) / 50) * 50);
+        const cost = Math.round(lo + r() * (hi - lo));
+        const rid = uid("rcp");
+        db.receipts.push({ id: rid, farmId, itemId: item.id, quantity: q, unitCost: cost, supplierId: fb.supplierIds[0], donation: false, activityDate: date, createdAt: iso(date, 6, 15), createdBy: fb.ownerId });
+        applyMovement(db, { farmId, itemId: item.id, type: "receipt", quantity: q, unitCost: cost, sourceId: rid, activityDate: date, createdAt: iso(date, 6, 15), createdBy: fb.ownerId });
+      }
+      const jid = uid("jr");
+      const mv = applyMovement(db, { farmId, itemId: item.id, type: "consumption", quantity: -kg, batchId: b.id, penId: b.penId, sourceId: jid, activityDate: date, createdAt: at, createdBy: spec.author });
+      db.journal.push({ ...base, id: jid, operationId: uid(), type: "feed", feedItemId: item.id, feedKg: kg, valuedCost: kg * mv.unitCost } as JournalEntry);
+      // Water
+      db.journal.push({ ...base, id: uid("jr"), operationId: uid(), type: "water", waterL: d % 8 === 3 ? "unavailable" : Math.round(kg * 2.1) } as JournalEntry);
+      // Eggs
+      const rate = b.vocation === "layer_eggs" ? layingRate(age) : 0;
+      if (rate > 0) {
+        const total = Math.round(b.currentCount * Math.max(0, rate + (r() - 0.5) * 0.03));
+        const broken = Math.round(total * (0.006 + r() * 0.006));
+        const down = Math.round(total * (0.02 + r() * 0.02));
+        const std = total - broken - down;
+        db.journal.push({ ...base, id: uid("jr"), operationId: uid(), type: "eggs", eggsTotal: total, eggsStandard: std, eggsBroken: broken, eggsDowngraded: down } as JournalEntry);
+        const row = db.outputStock.find((o) => o.product === "eggs_standard" && o.farmId === farmId)!;
+        row.available += std;
+        db.outputStock.find((o) => o.product === "eggs_downgraded" && o.farmId === farmId)!.available += down;
+      }
+      // Mortality
+      const p = b.vocation === "broiler" ? 0.0011 : age < 36 ? 0.0014 : 0.0003;
+      let dead = Math.round(b.currentCount * p * (r() * 2));
+      if (spec.spike && d === 1) dead = spec.spike;
+      if (dead > 0) {
+        b.currentCount -= dead;
+        const causes = [fb.causes.unknown, fb.causes.disease, fb.causes.crush, fb.causes.heat];
+        db.journal.push({ ...base, id: uid("jr"), operationId: uid(), type: "mortality", mortality: dead, mortalityCauseId: spec.spike && d === 1 ? fb.causes.heat : causes[Math.floor(r() * causes.length)] } as JournalEntry);
+      }
+      // Weekly weighing
+      if (age % 7 === 0 && age > 0) {
+        const n = 30;
+        db.journal.push({ ...base, id: uid("jr"), operationId: uid(), type: "weighing", sampleSize: n, sampleWeightKg: Math.round(((weightG(b, age, r) * n) / 1000) * 100) / 100, method: "Balance électronique, échantillon aléatoire" } as JournalEntry);
+      }
+      if (r() < 0.08) {
+        const notes = ["Abreuvoirs nettoyés, litière retournée.", "Légère baisse d’appétit en fin de journée.", "Ventilation ouverte à 13 h, forte chaleur.", "Comportement normal, plumage propre."];
+        db.journal.push({ ...base, id: uid("jr"), operationId: uid(), type: "observation", note: notes[Math.floor(r() * notes.length)] } as JournalEntry);
+      }
+    }
+    // Egg sales every 2 days
+    if (d % 2 === 0 && d > 0 && fb.customerIds.length) {
+      const row = db.outputStock.find((o) => o.product === "eggs_standard" && o.farmId === farmId)!;
+      const trays = Math.floor((row.available * 0.8) / 30);
+      if (trays > 0) {
+        const q = trays * 30;
+        row.available -= q;
+        const price = 75 + Math.round(r() * 8);
+        db.sales.push({ id: uid("sal"), farmId, operationId: uid(), customerId: fb.customerIds[Math.floor(r() * fb.customerIds.length)], source: "output_stock", product: "eggs_standard", quantity: q, unitPrice: price, total: q * price, activityDate: date, createdAt: iso(date, 15, 10), createdBy: fb.ownerId });
+      }
+    }
+    if (d % 7 === 4 && fb.customerIds.length) {
+      const row = db.outputStock.find((o) => o.product === "eggs_downgraded" && o.farmId === farmId)!;
+      if (row.available > 60) {
+        const q = Math.floor(row.available / 30) * 30;
+        row.available -= q;
+        db.sales.push({ id: uid("sal"), farmId, operationId: uid(), customerId: fb.customerIds[fb.customerIds.length - 1], source: "output_stock", product: "eggs_downgraded", quantity: q, unitPrice: 50, total: q * 50, activityDate: date, createdAt: iso(date, 16, 0), createdBy: fb.ownerId });
+      }
+    }
+  }
+}
+
+const LAYER_PLAN: [number, string, string][] = [
+  [7, "Newcastle + Bronchite (HB1)", "nd"],
+  [14, "Gumboro", "gumboro"],
+  [21, "Rappel Newcastle (La Sota)", "nd"],
+  [28, "Rappel Gumboro", "gumboro"],
+  [56, "Variole aviaire", "pox"],
+  [112, "Newcastle + EDS avant ponte", "nd"],
+];
+const BROILER_PLAN: [number, string, string][] = [
+  [7, "Newcastle + Bronchite (HB1)", "nd"],
+  [14, "Gumboro", "gumboro"],
+  [21, "Rappel Newcastle (La Sota)", "nd"],
+  [28, "Rappel Gumboro", "gumboro"],
+];
+
+function addHealthPlan(db: DB, fb: FarmBuild, b: Batch, today: string, author: string, skipLate: number[] = []) {
+  const plan = b.vocation === "broiler" ? BROILER_PLAN : LAYER_PLAN;
+  for (const [day, label, prod] of plan) {
+    const dueDate = addDays(b.hatchDate, day);
+    if (dueDate > addDays(today, 10)) continue;
+    const item = fb.items[prod];
+    const due: HealthDue = { id: uid("due"), farmId: fb.farmId, batchId: b.id, label, ageDay: day, dueDate, productItemId: item.id, status: "expected" };
+    if (dueDate < today && !skipLate.includes(day)) {
+      const actId = uid("act");
+      const lot = db.stockLots.find((l) => l.itemId === item.id);
+      applyMovement(db, { farmId: fb.farmId, itemId: item.id, type: "consumption", quantity: -b.currentCount, batchId: b.id, penId: b.penId, sourceId: actId, activityDate: dueDate, createdAt: iso(dueDate, 8, 0), createdBy: author });
+      if (lot) lot.remaining -= b.currentCount;
+      db.healthActs.push({ id: actId, farmId: fb.farmId, operationId: uid(), batchId: b.id, dueId: due.id, itemId: item.id, stockLotId: lot?.id, dose: b.currentCount, activityDate: dueDate, note: "Eau de boisson, administration le matin.", author, recordedAt: iso(dueDate, 8, 20) });
+      due.status = "done";
+      due.actId = actId;
+    }
+    db.healthDues.push(due);
+  }
+}
+
+export function buildSeed(today = todayISO()): DB {
+  const db = emptyDb();
+  const year = Number(today.slice(0, 4));
+  const created = (daysAgo: number) => iso(addDays(today, -daysAgo), 9, 0);
+
+  // ── Users ──────────────────────────────────────────────
+  const user = (name: string, email: string, phone: string, platformRole: "superadmin" | "user" = "user") => {
+    const id = uid("usr");
+    db.users.push({ id, name, email, phone, password: DEMO_PASSWORD, platformRole, language: "fr", createdAt: created(200) });
+    return id;
+  };
+  const admin = user("Serge Kamga", DEMO_ACCOUNTS.admin, "+237 677 10 20 30", "superadmin");
+  const owner = user("Aïcha Mbarga", DEMO_ACCOUNTS.owner, "+237 699 12 34 56");
+  const sup1 = user("Jean-Pierre Atangana", DEMO_ACCOUNTS.supervisor, "+237 655 44 21 08");
+  const sup2 = user("Fatima Bello", DEMO_ACCOUNTS.supervisor2, "+237 690 87 65 43");
+  const est = user("Marc Essomba", DEMO_ACCOUNTS.suspended, "+237 670 00 11 22");
+  void admin;
+
+  // ── Farms ──────────────────────────────────────────────
+  const farm = (code: string, name: string, organisation: string, city: string, status: DB["farms"][number]["status"], ownerContact: string, daysAgo: number) => {
+    const id = uid("farm");
+    db.farms.push({ id, code, name, organisation, country: "Cameroun", city, currency: "XAF", language: "fr", status, ownerContact, createdAt: created(daysAgo), settings: defaultSettings() });
+    for (const product of ["eggs_standard", "eggs_downgraded", "chicks", "broilers", "culled_hens"] as const) db.outputStock.push({ farmId: id, product, available: 0, blocked: 0 });
+    return id;
+  };
+  const nord = farm("FM-001", "Ferme Nord", "GIC Avicole de la Lékié", "Obala", "active", DEMO_ACCOUNTS.owner, 190);
+  const sud = farm("FM-002", "Ferme Sud", "GIC Avicole de la Lékié", "Mbalmayo", "active", DEMO_ACCOUNTS.owner, 120);
+  const fEst = farm("FM-003", "Ferme de l’Est", "Élevages Essomba", "Bertoua", "suspended", DEMO_ACCOUNTS.suspended, 150);
+  const fOuest = farm("FM-004", "Ferme des Hauts-Plateaux", "Coopérative Mifi", "Bafoussam", "pending_owner", "ouest@farman.cm", 4);
+  farm("FM-005", "Ferme du Littoral", "Avi-Littoral SARL", "Edéa", "active", "contact@avilittoral.cm", 60);
+  db.sequences.farm = 5;
+  db.farmStatusChanges.push(
+    { id: uid("fsc"), farmId: fEst, from: "active", to: "suspended", reason: "Retard de régularisation administrative du contrat pilote.", at: created(12), by: admin },
+  );
+
+  const since = addDays(today, -180);
+  db.memberships.push(
+    { id: uid("mbr"), userId: owner, farmId: nord, role: "owner", active: true, since },
+    { id: uid("mbr"), userId: owner, farmId: sud, role: "owner", active: true, since: addDays(today, -120) },
+    { id: uid("mbr"), userId: sup1, farmId: nord, role: "supervisor", active: true, since },
+    { id: uid("mbr"), userId: sup2, farmId: nord, role: "supervisor", active: true, since: addDays(today, -90) },
+    { id: uid("mbr"), userId: est, farmId: fEst, role: "owner", active: true, since: addDays(today, -150) },
+  );
+  db.invitations.push(
+    { token: "demo-superviseur", farmId: nord, role: "supervisor", contact: "nouveau.superviseur@farman.cm", state: "pending", createdAt: created(1), invitedBy: owner },
+    { token: "demo-expiree", farmId: nord, role: "supervisor", contact: "ancien@farman.cm", state: "expired", createdAt: created(40), invitedBy: owner },
+    { token: "demo-utilisee", farmId: nord, role: "supervisor", contact: DEMO_ACCOUNTS.supervisor2, state: "used", createdAt: created(90), invitedBy: owner },
+    { token: "inv-ouest-demo", farmId: fOuest, role: "owner", contact: "ouest@farman.cm", state: "pending", createdAt: created(4), invitedBy: admin },
+  );
+
+  // ── Ferme Nord organisation ───────────────────────────
+  const ref = addReferenceData(db, nord);
+  const line = (name: string, vocation: Vocation, description: string) => {
+    const id = uid("ln");
+    db.lines.push({ id, farmId: nord, name, vocation, description, archived: false });
+    return id;
+  };
+  const L1 = line("Ligne Ponte A", "layer_eggs", "Œufs de consommation, bâtiments fermés.");
+  const L2 = line("Ligne Chair", "broiler", "Poulets de chair, bandes de 6 semaines.");
+  const L3 = line("Ligne Poussins pondeuses", "layer_chicks", "Reproductrices et poussinière.");
+  const pen = (lineId: string, name: string, type: DB["pens"][number]["type"], capacity: number, equipment: string[], state: DB["pens"][number]["state"] = "active") => {
+    const id = uid("pen");
+    db.pens.push({ id, farmId: nord, lineId, name, type, capacity, unit: "birds", equipment, state, version: 1 });
+    return id;
+  };
+  const A1 = pen(L1, "Bâtiment A1", "closed", 1500, ["Pondoirs", "Abreuvoirs nipple", "Éclairage 16 h"]);
+  const A2 = pen(L1, "Bâtiment A2", "closed", 1500, ["Pondoirs", "Abreuvoirs nipple"]);
+  pen(L1, "Bâtiment A3", "closed", 1200, ["Pondoirs"], "sanitary_break");
+  const C1 = pen(L2, "Enclos C1", "open", 800, ["Mangeoires trémies", "Abreuvoirs cloches"]);
+  const C2 = pen(L2, "Bâtiment C2", "closed", 1000, ["Mangeoires trémies", "Ventilateurs"]);
+  const C3 = pen(L2, "Bâtiment C3", "closed", 1200, ["Mangeoires trémies", "Ventilateurs", "Brumisation"]);
+  const P1 = pen(L3, "Bâtiment P1", "closed", 900, ["Nids", "Abreuvoirs nipple"]);
+  const P2 = pen(L3, "Poussinière P2", "brooder", 2000, ["Radiants à gaz", "Gardes circulaires"]);
+  const from = addDays(today, -90);
+  db.assignments.push(
+    { id: uid("asg"), farmId: nord, userId: sup1, lineId: L1, validFrom: from },
+    { id: uid("asg"), farmId: nord, userId: sup1, penId: C1, validFrom: from },
+    { id: uid("asg"), farmId: nord, userId: sup1, penId: C3, validFrom: from },
+    { id: uid("asg"), farmId: nord, userId: sup1, penId: P2, validFrom: from },
+    { id: uid("asg"), farmId: nord, userId: sup2, penId: C1, validFrom: from },
+    { id: uid("asg"), farmId: nord, userId: sup2, penId: C2, validFrom: from },
+    { id: uid("asg"), farmId: nord, userId: sup2, penId: P1, validFrom: from },
+    { id: uid("asg"), farmId: nord, userId: "pending:demo-superviseur", penId: C2, validFrom: today },
+  );
+
+  // ── Catalogue ─────────────────────────────────────────
+  const supplier = (farmId: string, name: string, contact: string, city: string) => {
+    const id = uid("sup");
+    db.suppliers.push({ id, farmId, name, contact, city, archived: false });
+    return id;
+  };
+  const sSPC = supplier(nord, "SPC Provenderie", "+237 222 23 45 67", "Yaoundé");
+  const sAgro = supplier(nord, "Agrovet Cameroun", "+237 233 42 18 90", "Douala");
+  const sCouvoir = supplier(nord, "Couvoir de Mvog-Betsi", "+237 222 31 07 70", "Yaoundé");
+  supplier(nord, "Scierie Obala (copeaux)", "+237 676 30 30 30", "Obala");
+  const item = (farmId: string, name: string, category: Item["category"], unit: string, alertThreshold: number) => {
+    const it: Item = { id: uid("itm"), farmId, name, category, unit, alertThreshold, archived: false };
+    db.items.push(it);
+    db.balances.push({ farmId, itemId: it.id, quantity: 0, cmp: 0 });
+    return it;
+  };
+  const items: Record<string, Item> = {
+    ponte: item(nord, "Aliment ponte", "feed", "kg", 800),
+    poulette: item(nord, "Aliment poussin-poulette", "feed", "kg", 300),
+    demarrage: item(nord, "Aliment démarrage chair", "feed", "kg", 300),
+    croissance: item(nord, "Aliment croissance chair", "feed", "kg", 300),
+    finition: item(nord, "Aliment finition chair", "feed", "kg", 600),
+    nd: item(nord, "Vaccin Newcastle", "veterinary", "dose", 2000),
+    gumboro: item(nord, "Vaccin Gumboro", "veterinary", "dose", 2500),
+    pox: item(nord, "Vaccin variole aviaire", "veterinary", "dose", 500),
+    coccid: item(nord, "Anticoccidien (amprolium)", "veterinary", "L", 5),
+    litter: item(nord, "Copeaux de litière", "litter", "kg", 400),
+  };
+  const vetReceipt = (it: Item, qty: number, cost: number, lot: string, expiry: string, daysAgo: number) => {
+    const date = addDays(today, -daysAgo);
+    const rid = uid("rcp");
+    db.receipts.push({ id: rid, farmId: nord, itemId: it.id, quantity: qty, unitCost: cost, supplierId: sAgro, donation: false, manufacturerLot: lot, expiry, activityDate: date, createdAt: iso(date, 10), createdBy: owner });
+    applyMovement(db, { farmId: nord, itemId: it.id, type: "receipt", quantity: qty, unitCost: cost, sourceId: rid, activityDate: date, createdAt: iso(date, 10), createdBy: owner });
+    db.stockLots.push({ id: uid("slt"), farmId: nord, itemId: it.id, receiptId: rid, manufacturerLot: lot, expiry, remaining: qty });
+  };
+  vetReceipt(items.nd, 9000, 18, "ND-HB1-26-0412", addDays(today, 140), 70);
+  vetReceipt(items.gumboro, 6000, 22, "GB-IBD-26-1187", addDays(today, 95), 70);
+  vetReceipt(items.pox, 2500, 35, "VAR-26-0077", addDays(today, -3), 120);
+  vetReceipt(items.coccid, 20, 6500, "AMP-26-3301", addDays(today, 300), 40);
+  const litter = uid("rcp");
+  db.receipts.push({ id: litter, farmId: nord, itemId: items.litter.id, quantity: 2000, unitCost: 45, supplierId: supplier(nord, "Coopérative bois Lékié", "+237 677 77 77 77", "Obala"), donation: false, activityDate: addDays(today, -30), createdAt: iso(addDays(today, -30)), createdBy: owner });
+  applyMovement(db, { farmId: nord, itemId: items.litter.id, type: "receipt", quantity: 2000, unitCost: 45, sourceId: litter, activityDate: addDays(today, -30), createdAt: iso(addDays(today, -30)), createdBy: owner });
+
+  const customer = (farmId: string, name: string, contact: string, city: string) => {
+    const id = uid("cus");
+    db.customers.push({ id, farmId, name, contact, city });
+    return id;
+  };
+  const customers = [
+    customer(nord, "Marché Mokolo · Mme Ngo Bayiha", "+237 699 01 02 03", "Yaoundé"),
+    customer(nord, "Hôtel La Falaise", "achats@lafalaise.cm", "Yaoundé"),
+    customer(nord, "Supermarché Santa Lucia Obala", "+237 222 20 11 11", "Obala"),
+    customer(nord, "Boulangerie Le Fournil", "+237 677 55 44 33", "Obala"),
+  ];
+
+  // ── Batches ───────────────────────────────────────────
+  const cats = db.categories.filter((c) => c.farmId === nord);
+  const mkBatch = (seq: number, vocation: Vocation, name: string, breedId: string, hatchAgo: number, initial: number, preLossPct: number, penId: string, state: Batch["state"], cost: number | null): Batch => {
+    const hatchDate = addDays(today, -hatchAgo);
+    const b: Batch = {
+      id: uid("bat"),
+      farmId: nord,
+      code: batchCode(vocation, year, seq),
+      name,
+      vocation,
+      breedId,
+      hatchDate,
+      hatchEstimated: false,
+      origin: "purchase",
+      initialCount: initial,
+      currentCount: Math.round(initial * (1 - preLossPct)),
+      categoryId: categoryForAge(cats, vocation, hatchAgo)?.id ?? "",
+      penId,
+      state,
+      purchaseCost: cost,
+      installedAt: addDays(hatchDate, 1),
+      version: 1,
+    };
+    db.batches.push(b);
+    db.batchEvents.push({ id: uid("bev"), farmId: nord, batchId: b.id, type: "installed", detail: db.pens.find((p) => p.id === penId)!.name, at: iso(b.installedAt, 9), by: sup1 });
+    if (state === "in_production") db.batchEvents.push({ id: uid("bev"), farmId: nord, batchId: b.id, type: "state_changed", detail: "installed→in_production", at: iso(addDays(hatchDate, 130), 9), by: owner });
+    return b;
+  };
+  const pon4 = mkBatch(4, "layer_eggs", "Pondeuses A1 · bande de mai", ref.breeds.isa, 210, 1480, 0.035, A1, "in_production", 1480 * 650);
+  const pon9 = mkBatch(9, "layer_eggs", "Pondeuses A2 · jeune bande", ref.breeds.lohmann, 133, 1450, 0.02, A2, "in_production", 1450 * 660);
+  const chr12 = mkBatch(12, "broiler", "Chair C1 · bande 12", ref.breeds.cobb, 31, 790, 0.01, C1, "installed", 790 * 450);
+  const chr14 = mkBatch(14, "broiler", "Chair C2 · bande 14", ref.breeds.ross, 14, 960, 0.005, C2, "installed", 960 * 460);
+  const psp3 = mkBatch(3, "layer_chicks", "Reproductrices P1", ref.breeds.isaRepro, 300, 620, 0.04, P1, "in_production", 620 * 1200);
+  const pon11 = mkBatch(11, "layer_eggs", "Poussins futures pondeuses", ref.breeds.isa, 21, 1820, 0.01, P2, "installed", null);
+  db.sequences[`${nord}:layer_eggs:${year}`] = 11;
+  db.sequences[`${nord}:broiler:${year}`] = 14;
+  db.sequences[`${nord}:layer_chicks:${year}`] = 3;
+
+  const fbNord: FarmBuild = { farmId: nord, ownerId: owner, items, supplierIds: [sSPC], customerIds: customers, causes: ref.causes };
+  addHealthPlan(db, fbNord, pon4, today, sup1);
+  addHealthPlan(db, fbNord, pon9, today, sup1);
+  addHealthPlan(db, fbNord, chr12, today, sup1, [28]);
+  addHealthPlan(db, fbNord, chr14, today, sup2);
+  addHealthPlan(db, fbNord, psp3, today, sup2);
+  addHealthPlan(db, fbNord, pon11, today, sup1);
+  simulate(
+    db,
+    fbNord,
+    [
+      { batch: pon4, lastDayOffset: 0, author: sup1 },
+      { batch: pon9, lastDayOffset: 1, author: sup1 },
+      { batch: chr12, lastDayOffset: 2, author: sup1 },
+      { batch: chr14, lastDayOffset: 0, author: sup2 },
+      { batch: psp3, lastDayOffset: 0, author: sup2 },
+      { batch: pon11, lastDayOffset: 1, author: sup1, spike: 26 },
+    ],
+    today,
+    45,
+    20260427,
+  );
+
+  // Pending purchased chicks for SU-03, and a recent loss awaiting owner confirmation
+  db.chickReceipts.push({ id: uid("chk"), farmId: nord, supplierId: sCouvoir, vocation: "broiler", breedId: ref.breeds.cobb, quantity: 1000, unitCost: 480, activityDate: today, createdAt: iso(today, 6, 40) });
+  db.losses.push({ id: uid("los"), farmId: nord, operationId: uid(), type: "theft", quantity: 35, batchId: chr12.id, causeId: ref.causes.theft, note: "Clôture découpée côté nord, constaté à l’ouverture.", needsOwnerConfirmation: true, status: "awaiting_confirmation", valuedAmount: 35 * 450, activityDate: addDays(today, -2), author: sup1, recordedAt: iso(addDays(today, -2), 6, 50) });
+  chr12.currentCount -= 35;
+  db.audit.push({ id: uid("aud"), farmId: nord, actor: owner, action: "seed", target: "Ferme Nord", at: created(0) });
+
+  // ── Ferme Sud (smaller) ───────────────────────────────
+  const refSud = addReferenceData(db, sud);
+  const LS = uid("ln");
+  db.lines.push({ id: LS, farmId: sud, name: "Ligne Chair Sud", vocation: "broiler", description: "Poulets de chair.", archived: false });
+  const S1 = uid("pen");
+  db.pens.push({ id: S1, farmId: sud, lineId: LS, name: "Bâtiment S1", type: "closed", capacity: 600, unit: "birds", equipment: ["Mangeoires trémies"], state: "active", version: 1 });
+  db.pens.push({ id: uid("pen"), farmId: sud, lineId: LS, name: "Enclos S2", type: "open", capacity: 400, unit: "birds", equipment: [], state: "active", version: 1 });
+  const sudSupplier = supplier(sud, "Provenderie du Nyong", "+237 699 66 55 44", "Mbalmayo");
+  const sudItems: Record<string, Item> = {
+    demarrage: item(sud, "Aliment démarrage chair", "feed", "kg", 200),
+    croissance: item(sud, "Aliment croissance chair", "feed", "kg", 200),
+    finition: item(sud, "Aliment finition chair", "feed", "kg", 200),
+  };
+  const sudBatch: Batch = {
+    id: uid("bat"),
+    farmId: sud,
+    code: batchCode("broiler", year, 3),
+    name: "Chair S1 · bande 3",
+    vocation: "broiler",
+    breedId: refSud.breeds.cobb,
+    hatchDate: addDays(today, -25),
+    hatchEstimated: false,
+    origin: "purchase",
+    initialCount: 580,
+    currentCount: 576,
+    categoryId: categoryForAge(db.categories.filter((c) => c.farmId === sud), "broiler", 25)?.id ?? "",
+    penId: S1,
+    state: "installed",
+    purchaseCost: 580 * 455,
+    installedAt: addDays(today, -24),
+    version: 1,
+  };
+  db.batches.push(sudBatch);
+  db.sequences[`${sud}:broiler:${year}`] = 3;
+  simulate(db, { farmId: sud, ownerId: owner, items: sudItems, supplierIds: [sudSupplier], customerIds: [customer(sud, "Restaurant Chez Mama Rose", "+237 677 12 12 12", "Mbalmayo")], causes: refSud.causes }, [{ batch: sudBatch, lastDayOffset: 0, author: owner }], today, 24, 777);
+
+  // ── Ferme de l’Est (suspended) minimal data ───────────
+  addReferenceData(db, fEst);
+
+  // ── Platform inbox ────────────────────────────────────
+  db.contactRequests.push(
+    { id: uid("ctc"), kind: "demo", name: "Hervé Fotso", contact: "+237 699 45 45 45", farm: "Ferme Fotso, Dschang", subject: "Démo", message: "Nous élevons 3 000 pondeuses et souhaitons une démonstration.", at: created(3) },
+    { id: uid("ctc"), kind: "contact", name: "Dr Nadège Ondoa", contact: "n.ondoa@vet.cm", farm: "Cabinet vétérinaire", subject: "Partenariat", message: "Intéressée par le suivi des plans de prophylaxie.", at: created(6) },
+  );
+
+  // Welcome notifications
+  const welcome = (userId: string, farmId: string, title: string, titleEn: string, href: string) =>
+    db.notifications.push({ id: uid("ntf"), farmId, userId, severity: "info", title, titleEn, href, at: created(1), read: false, dedupeKey: `welcome:${userId}:${farmId}` });
+  welcome(sup1, nord, "1 000 poussins Cobb 500 reçus, à installer", "1,000 Cobb 500 chicks received, to install", "/superviseur/lots/installer");
+  welcome(owner, nord, "Perte importante à confirmer : 35 sujets (vol)", "Significant loss to confirm: 35 birds (theft)", `/proprietaire/lots/${chr12.id}`);
+
+  return db;
+}

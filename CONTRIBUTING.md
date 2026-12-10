@@ -72,14 +72,17 @@ votre branche  ──(push ou pull request)──▶  dev  ──(pull request)�
 
 ## Vérifier ses changements
 
-L'application se trouve dans le dossier `farman-web/`. Vérifiez que ces trois commandes passent sans erreur :
+L'application se trouve dans le dossier `farman/`. Vérifiez que ces quatre commandes passent sans erreur :
 
 ```bash
-cd farman-web
-npx tsc --noEmit   # types
+cd farman
+npm run typecheck  # types
 npm run lint       # règles de code
+npm run test       # tests
 npm run build      # build de production, comme sur Vercel
 ```
+
+La CI GitHub relance ces commandes sur chaque pull request.
 
 Vérifiez aussi votre écran avec `npm run dev` : en clair et en sombre, en français et en anglais, sur ordinateur et sur mobile.
 
@@ -102,15 +105,15 @@ Quand `dev` est stable et testée, le responsable du dépôt ouvre une pull requ
 
 ## Règles du projet à respecter
 
-Elles sont détaillées dans `farman-web/README.md` et `design/stitch/farman_design_system.md`. Les essentielles :
+Elles sont détaillées dans `farman/README.md` et `design/stitch/farman_design_system.md`. Les essentielles :
 
 - Une donnée manquante s'affiche `—`, jamais `0`.
 - Le superviseur ne voit aucun montant.
 - Un seul bouton principal par écran.
 - La couleur ne porte jamais seule un sens : ajoutez une icône ou un texte.
 - Les zones tactiles font au moins 44 px.
-- Aucun texte n'est écrit en dur dans les composants : tout passe par les dictionnaires `lib/i18n/` (FR et EN).
-- Les animations restent sobres : 200 ms au plus, sans boucle.
+- Aucun texte n'est écrit en dur dans les composants : tout passe par les dictionnaires `src/lib/i18n/` (FR et EN).
+- Les animations restent sobres dans l'application (200 ms au plus, sans boucle). Les animations riches sont réservées au site public.
 
 ## En résumé
 
@@ -118,7 +121,7 @@ Elles sont détaillées dans `farman-web/README.md` et `design/stitch/farman_des
 git checkout dev && git pull origin dev
 git checkout -b feature/ma-tache
 # … travail, commits …
-cd farman-web && npx tsc --noEmit && npm run lint && npm run build && cd ..
+cd farman && npm run typecheck && npm run lint && npm run test && npm run build && cd ..
 git push -u origin feature/ma-tache
 # → pull request facultative vers dev sur GitHub
 ```

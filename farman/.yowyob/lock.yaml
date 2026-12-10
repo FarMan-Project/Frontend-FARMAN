@@ -1,0 +1,21 @@
+lock:
+  generatedAt: 2026-12-09T20:26:27.483Z
+  initializrVersion: 4.3.0
+  templates:
+    frontend-nextjs: 0.1.0
+  generatedFiles:
+    - README.md
+    - package.json
+    - Dockerfile
+    - docker-compose.yml
+    - docker-compose.prod.yml
+    - .env.example
+    - scripts/check-production-compose.sh
+    - .github/workflows/ci.yml
+    - .github/workflows/docker-publish.yml
+    - .github/workflows/deploy.yml
+    - .yowyob/project.yaml
+    - .yowyob/lock.yaml
+    - .yowyob/infrastructure.yaml
+    - .yowyob/features.json
+    - FEATURES.md
