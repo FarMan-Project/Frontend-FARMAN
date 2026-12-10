@@ -450,6 +450,7 @@ export interface ServerOpRecord {
   operationId: ID;
   hash: string;
   result: CommitResult;
+  at?: ISODateTime;
 }
 
 export type CommitStatus = "confirmed" | "conflict" | "rejected";
@@ -459,6 +460,8 @@ export interface CommitResult {
   anomaly?: string;
   entityId?: ID;
   serverVersion?: number;
+  /** Conflict on a reused operationId: when the server recorded its own version. */
+  serverRecordedAt?: ISODateTime;
 }
 
 export interface DB {

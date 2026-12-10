@@ -9,6 +9,8 @@ export const owner = defineMessages(
       pen: "Enclos",
       allLines: "Toutes les lignes",
       allPens: "Tous les enclos",
+      batch: "Lot",
+      allBatches: "Tous les lots",
       period: "Période",
       days: "{n} jours",
       newReceipt: "Nouvelle réception",
@@ -26,6 +28,7 @@ export const owner = defineMessages(
         fcrDetail: "Lots de chair · aliment / poids vif produit",
         result: "Résultat estimé",
         resultDetail: "Recettes {rev} − intrants {cost} · hors charges",
+        resultDetailScoped: "Ventes rattachées aux lots filtrés {rev} − intrants {cost} · hors ventes du stock de sortie et hors charges",
       },
       explain: {
         headcount: { formula: "Σ effectif courant des lots installés ou en production", source: "Lots actifs, mortalité et pertes du journal" },
@@ -332,6 +335,8 @@ export const owner = defineMessages(
       pen: "Pen",
       allLines: "All lines",
       allPens: "All pens",
+      batch: "Batch",
+      allBatches: "All batches",
       period: "Period",
       days: "{n} days",
       newReceipt: "New receipt",
@@ -349,6 +354,7 @@ export const owner = defineMessages(
         fcrDetail: "Broiler batches · feed / live weight produced",
         result: "Estimated result",
         resultDetail: "Revenue {rev} − inputs {cost} · excl. overheads",
+        resultDetailScoped: "Sales linked to the filtered batches {rev} − inputs {cost} · excl. output-stock sales and overheads",
       },
       explain: {
         headcount: { formula: "Σ current headcount of installed or producing batches", source: "Active batches, journal mortality and losses" },

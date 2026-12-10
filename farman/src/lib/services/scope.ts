@@ -8,12 +8,18 @@ import { useSession } from "@/lib/session";
 
 const MONEY_KEYS = new Set(["valuedCost", "valuedAmount", "purchaseCost", "unitCost", "cmp", "total", "unitPrice", "cmpAfter"]);
 
-/** R4: supervisors never receive monetary fields. */
+const isPlainObject = (v: unknown): v is Record<string, unknown> => {
+  if (!v || typeof v !== "object") return false;
+  const proto = Object.getPrototypeOf(v);
+  return proto === Object.prototype || proto === null;
+};
+
+/** R4: supervisors never receive monetary fields, at any depth of the selected data. */
 export function stripAmounts<T>(v: T): T {
   if (Array.isArray(v)) return v.map(stripAmounts) as T;
-  if (v && typeof v === "object") {
+  if (isPlainObject(v)) {
     const out: Record<string, unknown> = {};
-    for (const [k, val] of Object.entries(v as Record<string, unknown>)) if (!MONEY_KEYS.has(k)) out[k] = val;
+    for (const [k, val] of Object.entries(v)) if (!MONEY_KEYS.has(k)) out[k] = stripAmounts(val);
     return out as T;
   }
   return v;

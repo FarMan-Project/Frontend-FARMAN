@@ -68,6 +68,11 @@ export function LotDetail({ batchId, base }: { batchId: string; base: "/propriet
         events: db.batchEvents.filter((e) => e.batchId === b.id).sort((a, z) => z.at.localeCompare(a.at)),
         movements: db.movements.filter((mv) => mv.batchId === b.id && mv.type === "consumption"),
         sales: db.sales.filter((x) => x.batchId === b.id),
+        receipt: (() => {
+          const r = b.chickReceiptId ? db.chickReceipts.find((x) => x.id === b.chickReceiptId) : undefined;
+          return r ? { date: r.activityDate, quantity: r.quantity, supplier: db.suppliers.find((x) => x.id === r.supplierId)?.name ?? "—" } : null;
+        })(),
+        installedIn: db.batchEvents.find((e) => e.batchId === b.id && e.type === "installed")?.detail ?? pen.name,
         users,
         items,
         causes,
@@ -453,25 +458,47 @@ export function LotDetail({ batchId, base }: { batchId: string; base: "/propriet
       )}
 
       {tab === "history" && (
-        <Card>
-          {data.events.length === 0 ? (
-            <p className="p-5 text-body-md text-on-surface-variant">{m.history.empty}</p>
-          ) : (
-            <ol className="relative ml-8 border-l border-outline-variant py-4">
-              {data.events.map((e) => (
-                <li key={e.id} className="relative mb-4 pl-6 last:mb-0">
-                  <span className="absolute -left-[7px] top-1.5 size-3 rounded-full border-2 border-surface-lowest bg-terracotta" />
-                  <p className="font-semibold">
-                    {m.history.events[e.type]} <span className="font-normal text-on-surface-variant">· {e.type === "state_changed" ? e.detail.split("→").map((x) => c.batchState[x as BatchState] ?? x).join(" → ") : e.detail}</span>
-                  </p>
-                  <p className="font-mono text-body-sm text-on-surface-variant">
-                    {formatDate(e.at)} {formatTime(e.at)} · {data.users[e.by] ?? "—"}
-                  </p>
+        <div className="grid gap-6 lg:grid-cols-12">
+          <Card className="lg:col-span-5 lg:self-start">
+            <CardHeader title={m.filiation.title} description={m.filiation.lead} />
+            <ol className="space-y-4 p-5">
+              {[
+                { label: m.filiation.origin, body: m.origins[b.origin], sub: data.receipt ? f(m.filiation.receipt, { date: formatDate(data.receipt.date), supplier: data.receipt.supplier, n: formatNumber(data.receipt.quantity, lang) }) : m.filiation.noReceipt },
+                { label: m.filiation.hatch, body: `${formatDate(b.hatchDate)}${b.hatchEstimated ? ` (${m.estimated})` : ""}`, sub: data.breed },
+                { label: m.filiation.installed, body: f(m.filiation.installedBody, { date: formatDate(b.installedAt), pen: data.installedIn, n: formatNumber(b.initialCount, lang) }), sub: m.filiation.transfers },
+                { label: m.filiation.today, body: f(m.filiation.todayBody, { pen: pen.name, category: data.category?.name ?? "—", n: formatNumber(b.currentCount, lang) }), sub: c.batchState[b.state] },
+              ].map((step, i, all) => (
+                <li key={step.label} className="relative pl-7">
+                  {i < all.length - 1 && <span className="absolute left-[5px] top-4 h-[calc(100%+0.5rem)] w-px bg-outline-variant" aria-hidden />}
+                  <span className="absolute left-0 top-1.5 size-3 rounded-full border-2 border-terracotta bg-surface-lowest" aria-hidden />
+                  <p className="text-label-sm font-semibold uppercase tracking-[0.12em] text-on-surface-variant">{step.label}</p>
+                  <p className="font-semibold">{step.body}</p>
+                  <p className="text-body-sm text-on-surface-variant">{step.sub}</p>
                 </li>
               ))}
             </ol>
-          )}
-        </Card>
+          </Card>
+          <Card className="lg:col-span-7">
+            <CardHeader title={m.filiation.timeline} />
+            {data.events.length === 0 ? (
+              <p className="p-5 text-body-md text-on-surface-variant">{m.history.empty}</p>
+            ) : (
+              <ol className="relative ml-8 border-l border-outline-variant py-4">
+                {data.events.map((e) => (
+                  <li key={e.id} className="relative mb-4 pl-6 last:mb-0">
+                    <span className="absolute -left-[7px] top-1.5 size-3 rounded-full border-2 border-surface-lowest bg-terracotta" />
+                    <p className="font-semibold">
+                      {m.history.events[e.type]} <span className="font-normal text-on-surface-variant">· {e.type === "state_changed" ? e.detail.split("→").map((x) => c.batchState[x as BatchState] ?? x).join(" → ") : e.detail}</span>
+                    </p>
+                    <p className="font-mono text-body-sm text-on-surface-variant">
+                      {formatDate(e.at)} {formatTime(e.at)} · {data.users[e.by] ?? "—"}
+                    </p>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </Card>
+        </div>
       )}
 
       <Modal

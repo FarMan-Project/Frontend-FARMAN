@@ -865,7 +865,7 @@ export function commit(db: DB, ctx: Ctx, env: Envelope): CommitResult {
   const prior = db.serverOps.find((o) => o.farmId === scope && o.operationId === env.operationId);
   if (prior) {
     if (prior.hash === hash) return prior.result;
-    return { status: "conflict", message: "operation_id_reused" };
+    return { status: "conflict", message: "operation_id_reused", serverRecordedAt: prior.at };
   }
   let result: CommitResult;
   try {
@@ -880,7 +880,7 @@ export function commit(db: DB, ctx: Ctx, env: Envelope): CommitResult {
     } else throw e;
   }
   // Refusals for auth are not stored so the same op can be retried after login.
-  if (result.message !== "unauthenticated") db.serverOps.push({ farmId: scope, operationId: env.operationId, hash, result });
+  if (result.message !== "unauthenticated") db.serverOps.push({ farmId: scope, operationId: env.operationId, hash, result, at: new Date().toISOString() });
   return result;
 }
 

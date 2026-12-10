@@ -34,6 +34,11 @@ export default function SyncQueuePage() {
     if (cmd.type === "health.act") return formatDate(cmd.payload.activityDate);
     return "";
   };
+  // Version the client based its change on, when the command carries one.
+  const versionOf = (o: (typeof ops)[number]) => {
+    const p = o.command.payload as { version?: number };
+    return typeof p.version === "number" ? p.version : undefined;
+  };
   return (
     <div className="space-y-5">
       <header>
@@ -100,6 +105,30 @@ export default function SyncQueuePage() {
                       </p>
                     )}
                     {o.result?.anomaly && <p className="mt-1 text-warning">{m.journal.anomaly}</p>}
+                    {o.status === "conflict" && o.result && (
+                      <div className="mt-3 rounded border border-warning/40 bg-warning-container/40 p-3">
+                        <p className="text-label-md font-semibold">{q.compare}</p>
+                        <dl className="mt-2 grid gap-3 sm:grid-cols-2">
+                          <div>
+                            <dt className="text-label-sm uppercase tracking-[0.12em] text-on-surface-variant">{q.mine}</dt>
+                            <dd>
+                              {f(q.mineBody, { date: formatDate(o.createdAt), time: formatTime(o.createdAt) })}
+                              {versionOf(o) !== undefined && ` · ${f(q.version, { n: versionOf(o)! })}`}
+                            </dd>
+                          </div>
+                          <div>
+                            <dt className="text-label-sm uppercase tracking-[0.12em] text-on-surface-variant">{q.server}</dt>
+                            <dd>
+                              {o.result.serverVersion !== undefined
+                                ? f(q.version, { n: o.result.serverVersion })
+                                : o.result.serverRecordedAt
+                                  ? f(q.serverOther, { date: formatDate(o.result.serverRecordedAt), time: formatTime(o.result.serverRecordedAt) })
+                                  : q.serverOtherUndated}
+                            </dd>
+                          </div>
+                        </dl>
+                      </div>
+                    )}
                     {(o.status === "conflict" || o.status === "rejected") && <p className="mt-1 text-on-surface-variant">{q.arbitration}</p>}
                   </div>
                 )}
