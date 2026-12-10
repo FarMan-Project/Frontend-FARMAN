@@ -4,7 +4,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
 import { Building2, CheckCircle2, MailWarning, UserRoundCheck } from "lucide-react";
 import { Button } from "@/components/ui/Button";
-import { Field, Input } from "@/components/ui/Field";
+import { Field, Input, PasswordInput } from "@/components/ui/Field";
 import { Skeleton } from "@/components/ui/States";
 import { useT } from "@/lib/i18n/provider";
 import { auth } from "@/lib/i18n/messages/auth";
@@ -104,10 +104,10 @@ export default function InvitationPage() {
               <Input value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
             </Field>
             <Field label={i.password} required hint={m.register.passwordHint}>
-              <Input type="password" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="new-password" />
+              <PasswordInput value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="new-password" />
             </Field>
             <Field label={i.confirm} required>
-              <Input type="password" value={pw2} onChange={(e) => setPw2(e.target.value)} autoComplete="new-password" />
+              <PasswordInput value={pw2} onChange={(e) => setPw2(e.target.value)} autoComplete="new-password" />
             </Field>
           </>
         )}

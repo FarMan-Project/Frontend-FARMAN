@@ -2,7 +2,7 @@ import { defineMessages } from "../core";
 
 export const auth = defineMessages(
   {
-    aside: { quote: "« Un fait de terrain n’est jamais bloqué. Il est enregistré, daté, signé, puis vérifié. »", caption: "Principe d’interface FarMan", alt: "Poule rousse en gros plan" },
+    aside: { quote: "« Un fait de terrain n’est jamais bloqué. Il est enregistré, daté, signé, puis vérifié. »", alt: "Poule rousse en gros plan" },
     pane: {
       tag: "Élevage avicole · FCFA · Hors ligne",
       title: "Le cahier d’élevage qui ne se perd plus.",
@@ -108,7 +108,7 @@ export const auth = defineMessages(
     },
   },
   {
-    aside: { quote: "“A field fact is never blocked. It is recorded, dated, signed, then checked.”", caption: "FarMan interface principle", alt: "Close-up of a brown hen" },
+    aside: { quote: "“A field fact is never blocked. It is recorded, dated, signed, then checked.”", alt: "Close-up of a brown hen" },
     pane: {
       tag: "Poultry farming · FCFA · Offline",
       title: "The farm logbook that never gets lost.",

@@ -1,7 +1,10 @@
 "use client";
 
-import { forwardRef, useId, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes, cloneElement, isValidElement } from "react";
+import { forwardRef, useId, useState, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes, cloneElement, isValidElement } from "react";
+import { Eye, EyeOff } from "lucide-react";
 import { cn } from "@/lib/cn";
+import { useT } from "@/lib/i18n/provider";
+import { auth } from "@/lib/i18n/messages/auth";
 
 export function Field({ label, hint, error, children, required, className, id: idProp }: { label: ReactNode; hint?: ReactNode; error?: ReactNode; children: ReactNode; required?: boolean; className?: string; id?: string }) {
   const auto = useId();
@@ -30,6 +33,26 @@ const base =
 
 export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(function Input({ className, ...rest }, ref) {
   return <input ref={ref} className={cn(base, "h-12", className)} {...rest} />;
+});
+
+/** Champ mot de passe avec bouton œil pour afficher ou masquer la saisie. Reçoit id et aria-* de Field comme Input. */
+export const PasswordInput = forwardRef<HTMLInputElement, Omit<InputHTMLAttributes<HTMLInputElement>, "type">>(function PasswordInput({ className, ...rest }, ref) {
+  const [show, setShow] = useState(false);
+  const { m } = useT(auth);
+  return (
+    <div className="relative">
+      <input ref={ref} type={show ? "text" : "password"} className={cn(base, "h-12 pr-12", className)} {...rest} />
+      <button
+        type="button"
+        onClick={() => setShow((s) => !s)}
+        aria-label={show ? m.login.hide : m.login.show}
+        aria-pressed={show}
+        className="absolute right-1 top-1/2 flex size-10 -translate-y-1/2 items-center justify-center rounded text-on-surface-variant transition-app hover:text-primary"
+      >
+        {show ? <EyeOff className="size-5" aria-hidden /> : <Eye className="size-5" aria-hidden />}
+      </button>
+    </div>
+  );
 });
 
 export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSelectElement>>(function Select({ className, children, ...rest }, ref) {

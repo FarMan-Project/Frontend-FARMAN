@@ -56,7 +56,6 @@ export const common = defineMessages(
       },
     },
     demo: {
-      banner: "Démonstration · données simulées",
       reset: "Réinitialiser la démo",
       resetDone: "Démo réinitialisée",
     },
@@ -179,7 +178,7 @@ export const common = defineMessages(
       queue: "Sync queue",
       status: { pending: "Pending", sending: "Sending…", confirmed: "Confirmed", conflict: "Conflict", rejected: "Rejected" },
     },
-    demo: { banner: "Demo · simulated data", reset: "Reset demo", resetDone: "Demo reset" },
+    demo: { reset: "Reset demo", resetDone: "Demo reset" },
     roles: { owner: "Owner", supervisor: "Supervisor", superadmin: "Super-admin" },
     farmStatus: { active: "Active", suspended: "Suspended", pending_owner: "Awaiting owner" },
     vocation: { layer_eggs: "Table eggs", broiler: "Broilers", layer_chicks: "Layer chicks", broiler_chicks: "Broiler chicks" },

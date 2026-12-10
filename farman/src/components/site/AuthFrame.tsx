@@ -29,7 +29,6 @@ export function AuthFrame({ children }: { children: ReactNode }) {
         <div className="absolute inset-0 bg-gradient-to-t from-[#17130c]/80 via-[#17130c]/10 to-transparent" />
         <figure className="absolute inset-x-10 bottom-10 text-white">
           <blockquote className="font-serif text-[2rem] italic leading-snug">{m.aside.quote}</blockquote>
-          <figcaption className="mt-4 font-mono text-label-sm uppercase tracking-[0.18em] text-white/70">{m.aside.caption}</figcaption>
         </figure>
       </aside>
     </div>

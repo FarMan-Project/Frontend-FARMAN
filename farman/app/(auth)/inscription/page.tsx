@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { z } from "zod";
 import { Button } from "@/components/ui/Button";
-import { Checkbox, Field, Input, Select } from "@/components/ui/Field";
+import { Checkbox, Field, Input, PasswordInput, Select } from "@/components/ui/Field";
 import { Stepper } from "@/components/ui/Tabs";
 import { useLang, useT } from "@/lib/i18n/provider";
 import { auth } from "@/lib/i18n/messages/auth";
@@ -84,7 +84,7 @@ export default function RegisterPage() {
               <Input type="tel" value={v.phone} onChange={set("phone")} autoComplete="tel" placeholder="+237 6XX XX XX XX" />
             </Field>
             <Field label={r.password} required hint={r.passwordHint} error={errors.password}>
-              <Input type="password" value={v.password} onChange={set("password")} autoComplete="new-password" />
+              <PasswordInput value={v.password} onChange={set("password")} autoComplete="new-password" />
             </Field>
           </>
         )}

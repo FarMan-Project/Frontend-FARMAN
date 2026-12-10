@@ -249,13 +249,3 @@ export function UserMenu() {
     </div>
   );
 }
-
-export function DemoBanner() {
-  const { m } = useT(common);
-  return (
-    <div className="flex items-center justify-center gap-2 bg-inverse-surface px-4 py-1 text-center text-label-sm text-inverse-on-surface">
-      <span className="size-1.5 rounded-full bg-terracotta" aria-hidden />
-      {m.demo.banner}
-    </div>
-  );
-}

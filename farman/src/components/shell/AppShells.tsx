@@ -36,7 +36,7 @@ import { cn } from "@/lib/cn";
 import { useT } from "@/lib/i18n/provider";
 import { shell } from "@/lib/i18n/messages/shell";
 import { BrandMark } from "./Brand";
-import { DemoBanner, FarmSwitcher, NotificationBell, SidebarFarm, SidebarUser, UserMenu } from "./HeaderBits";
+import { FarmSwitcher, NotificationBell, SidebarFarm, SidebarUser, UserMenu } from "./HeaderBits";
 import { SyncBadge } from "./SyncBadge";
 import { LanguageToggle, ThemeToggle } from "./Toggles";
 import { useSession } from "@/lib/session";
@@ -202,7 +202,6 @@ function DesktopShell({ groups, queueHref, homeHref, userHref, children, platfor
         </div>
       )}
       <div className={cn("flex min-h-dvh flex-col", SIDEBAR_W)}>
-        <DemoBanner />
         <header className="sticky top-0 z-30 flex h-16 items-center gap-2 border-b border-outline-variant bg-surface/90 px-3 backdrop-blur sm:px-6">
           <button type="button" aria-label={m.menu} onClick={() => setOpen(true)} className="flex size-11 items-center justify-center rounded transition-app hover:bg-surface-high lg:hidden">
             <Menu className="size-5" />
@@ -336,7 +335,6 @@ export function SupervisorShell({ children }: { children: ReactNode }) {
         <Sidebar groups={groups} homeHref="/superviseur" userHref="/superviseur/moi" />
       </aside>
       <div className={SIDEBAR_W}>
-        <DemoBanner />
         {/* Phone header */}
         <header className="sticky top-0 z-30 border-b border-outline-variant bg-surface/95 backdrop-blur lg:hidden">
           <div className="mx-auto flex h-16 max-w-3xl items-center gap-2 px-3">
