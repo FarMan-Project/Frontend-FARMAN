@@ -222,7 +222,7 @@ export function JournalView() {
                 <p className="mb-1.5 text-label-md font-semibold">{j.eggs.total}</p>
                 <NumberStepper label={j.eggs.total} value={eggs.total} onChange={(v) => setEggs({ ...eggs, total: v })} step={10} />
               </div>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid gap-3 sm:grid-cols-2">
                 <div>
                   <p className="mb-1.5 text-label-md font-semibold">{j.eggs.broken}</p>
                   <NumberStepper label={j.eggs.broken} value={eggs.broken} onChange={(v) => setEggs({ ...eggs, broken: v })} />
@@ -299,7 +299,7 @@ export function JournalView() {
               void save("weighing", { sampleSize: sample, sampleWeightKg: weight, method: j.weighing.methodDefault }, () => setWeight(null));
             }}
           >
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid gap-3 sm:grid-cols-2">
               <div>
                 <p className="mb-1.5 text-label-md font-semibold">{j.weighing.sample}</p>
                 <NumberStepper label={j.weighing.sample} value={sample} onChange={setSample} />

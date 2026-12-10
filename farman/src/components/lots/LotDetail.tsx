@@ -139,7 +139,8 @@ export function LotDetail({ batchId, base }: { batchId: string; base: "/propriet
   ];
   const inputCost = data.movements.reduce((s, mv) => s + -mv.quantity * (mv.unitCost ?? 0), 0);
   const salesTotal = data.sales.reduce((s, x) => s + (x.total ?? 0), 0);
-  const purchase = b.purchaseCost ?? 0;
+  // R6: without a purchase cost the result cannot be computed; never count it as 0.
+  const result = b.purchaseCost === null ? null : salesTotal - inputCost - b.purchaseCost;
 
   return (
     <div>
@@ -389,7 +390,7 @@ export function LotDetail({ batchId, base }: { batchId: string; base: "/propriet
             <dl className="divide-y divide-outline-variant">
               <div className="flex items-center justify-between px-5 py-3">
                 <dt>{m.costs.purchase}</dt>
-                <dd>{b.purchaseCost === null ? <StatusPill tone="warning">{m.costMissing}</StatusPill> : <Amount value={-purchase} />}</dd>
+                <dd>{b.purchaseCost === null ? <StatusPill tone="warning">{m.costMissing}</StatusPill> : <Amount value={-b.purchaseCost} />}</dd>
               </div>
               <div className="flex items-center justify-between px-5 py-3">
                 <dt>{m.costs.inputs}</dt>
@@ -403,12 +404,21 @@ export function LotDetail({ batchId, base }: { batchId: string; base: "/propriet
                   <Amount value={salesTotal} signed />
                 </dd>
               </div>
-              <div className="flex items-center justify-between bg-surface-low px-5 py-4">
+              <div className="flex flex-wrap items-center justify-between gap-y-1 bg-surface-low px-5 py-4">
                 <dt className="font-serif text-headline-sm">{m.costs.result}</dt>
                 <dd className="flex items-center gap-2">
-                  <Amount value={salesTotal - inputCost - purchase} signed className="text-headline-sm" />
-                  <span className="rounded-full border border-dashed border-outline px-2 text-label-sm text-on-surface-variant">{c.states.provisional}</span>
+                  {result === null ? (
+                    <span className="font-mono text-headline-sm text-on-surface-variant">
+                      {c.states.na}
+                    </span>
+                  ) : (
+                    <>
+                      <Amount value={result} signed className="text-headline-sm" />
+                      <span className="rounded-full border border-dashed border-outline px-2 text-label-sm text-on-surface-variant">{c.states.provisional}</span>
+                    </>
+                  )}
                 </dd>
+                {result === null && <dd className="basis-full text-body-sm text-on-surface-variant">{m.costs.resultNa}</dd>}
               </div>
             </dl>
           </Card>
