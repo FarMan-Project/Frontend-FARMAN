@@ -1,0 +1,185 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { buildSeed, DEMO_ACCOUNTS } from "@/lib/mock/seed";
+import { commit, scopePenIds, type Ctx } from "@/lib/mock/server";
+import type { Command } from "@/lib/mock/commands";
+import type { DB } from "@/lib/domain/types";
+import { latestWeightG } from "@/lib/domain/metrics";
+import { stripAmounts } from "@/lib/services/scope";
+import { todayISO } from "@/lib/format";
+
+// Acceptance scenarios of instructions.md §9, checked on the simulated server.
+let db: DB;
+let seq = 0;
+const run = (ctx: Ctx, command: Command) => commit(db, ctx, { operationId: `op-${++seq}`, command });
+const user = (email: string) => db.users.find((u) => u.email === email)!.id;
+const farm = (code: string) => db.farms.find((f) => f.code === code)!.id;
+const today = todayISO();
+
+let owner: Ctx;
+let sup: Ctx;
+
+beforeEach(() => {
+  db = buildSeed();
+  owner = { userId: user(DEMO_ACCOUNTS.owner), farmId: farm("FM-001") };
+  sup = { userId: user(DEMO_ACCOUNTS.supervisor), farmId: farm("FM-001") };
+});
+
+describe("1 · Isolation (R-01)", () => {
+  it("keeps the supervisor inside assigned pens and farms", () => {
+    const pens = scopePenIds(db, sup.userId!, sup.farmId!);
+    const farmPens = db.pens.filter((p) => p.farmId === sup.farmId);
+    expect(pens.length).toBeGreaterThan(0);
+    expect(pens.length).toBeLessThan(farmPens.length);
+    const other = db.farms.find((f) => f.id !== sup.farmId && !db.memberships.some((m) => m.userId === sup.userId && m.farmId === f.id))!;
+    expect(run({ ...sup, farmId: other.id }, { type: "customer.save", payload: { name: "X", contact: "", city: "" } }).message).toBe("forbidden");
+  });
+
+  it("refuses farming commands to the super-admin", () => {
+    const admin = { userId: user(DEMO_ACCOUNTS.admin), farmId: owner.farmId };
+    expect(run(admin, { type: "line.save", payload: { name: "L", vocation: "broiler", description: "" } }).message).toBe("forbidden");
+  });
+});
+
+describe("2 · Onboarding (SA-02, PR-01, PR-02)", () => {
+  it("registers a farm, configures it, invites a supervisor who sees pens only once assigned", () => {
+    const reg = run({ userId: null, farmId: null }, { type: "auth.register", payload: { requestId: "req-1", name: "Awa Test", email: "awa@test.cm", phone: "", password: "motdepasse1", farmName: "Ferme Test", country: "CM", city: "Yaoundé", language: "fr" } });
+    expect(reg.status).toBe("confirmed");
+    const me: Ctx = { userId: reg.message!, farmId: reg.entityId! };
+
+    const line = run(me, { type: "line.save", payload: { name: "Chair 1", vocation: "broiler", description: "" } });
+    const pen = run(me, { type: "pen.save", payload: { lineId: line.entityId!, name: "Enclos 1", type: "closed", capacity: 500, unit: "birds", equipment: [], state: "active" } });
+    const cat = run(me, { type: "category.save", payload: { name: "Démarrage", vocation: "broiler", minAgeDays: 0, maxAgeDays: 10 } });
+    expect([line.status, pen.status, cat.status]).toEqual(["confirmed", "confirmed", "confirmed"]);
+
+    const inv = run(me, { type: "member.invite", payload: { contact: "nouveau@test.cm", role: "supervisor", penIds: [], lineIds: [], validFrom: today } });
+    expect(inv.message).toBe("invited");
+    const acc = run({ userId: null, farmId: null }, { type: "invitation.accept", payload: { token: inv.entityId!, name: "Paul Test", password: "motdepasse1" } });
+    expect(acc.status).toBe("confirmed");
+    const newSup = acc.message!;
+    expect(scopePenIds(db, newSup, me.farmId!)).toEqual([]);
+
+    run(me, { type: "assignment.set", payload: { userId: newSup, penIds: [pen.entityId!], lineIds: [], validFrom: today } });
+    expect(scopePenIds(db, newSup, me.farmId!)).toEqual([pen.entityId]);
+  });
+});
+
+describe("3 · Stock and cost (R-05, PR-05)", () => {
+  it("consumes feed at CMP and never exposes amounts to the supervisor", () => {
+    const item = run(owner, { type: "item.save", payload: { name: "Aliment test", category: "feed", unit: "kg", alertThreshold: 0 } }).entityId!;
+    const supplierId = db.suppliers.find((s) => s.farmId === owner.farmId)!.id;
+    const base = { itemId: item, supplierId, donation: false, activityDate: today };
+    run(owner, { type: "receipt.create", payload: { ...base, quantity: 50, unitCost: 400 } });
+    run(owner, { type: "receipt.create", payload: { ...base, quantity: 50, unitCost: 500 } });
+    expect(db.balances.find((b) => b.itemId === item)).toMatchObject({ quantity: 100, cmp: 450 });
+
+    const b = db.batches.find((x) => scopePenIds(db, sup.userId!, sup.farmId!).includes(x.penId) && x.state !== "closed")!;
+    const r = run(sup, { type: "journal.record", payload: { batchId: b.id, penId: b.penId, type: "feed", activityDate: today, feedItemId: item, feedKg: 10 } });
+    expect(r.status).toBe("confirmed");
+    const entry = db.journal.find((j) => j.id === r.entityId)!;
+    expect(entry.valuedCost).toBe(4500);
+    expect(db.balances.find((x) => x.itemId === item)!.quantity).toBe(90);
+
+    // R4: what the supervisor receives has no monetary field, at any depth.
+    const seen = JSON.stringify(stripAmounts({ entry, movements: db.movements.filter((m) => m.itemId === item), batch: b }));
+    for (const key of ["valuedCost", "unitCost", "cmp", "purchaseCost", "total", "unitPrice"]) expect(seen).not.toContain(`"${key}"`);
+  });
+});
+
+describe("4 · Biological cycle (R-02 subset)", () => {
+  it("installs within capacity, records the journal, flags a big loss and reconciles headcount after sales", () => {
+    // Owner receives chicks; supervisors are notified.
+    const breed = db.breeds.find((x) => x.vocation === "broiler")!.id;
+    const supplierId = db.suppliers.find((s) => s.farmId === owner.farmId)!.id;
+    const chk = run(owner, { type: "chickReceipt.create", payload: { supplierId, vocation: "broiler", breedId: breed, quantity: 80, unitCost: 500, activityDate: today } });
+    expect(db.notifications.some((n) => n.userId === sup.userId && n.href === "/superviseur/lots/installer")).toBe(true);
+
+    // A new 200-bird pen assigned to the supervisor: 80 + 30 fit, 100 more does not without a waiver.
+    const lineId = db.lines.find((l) => l.farmId === owner.farmId && l.vocation === "broiler")!.id;
+    const penId = run(owner, { type: "pen.save", payload: { lineId, name: "Enclos test", type: "closed", capacity: 200, unit: "birds", equipment: [], state: "active" } }).entityId!;
+    run(owner, { type: "assignment.set", payload: { userId: sup.userId!, penIds: [...scopePenIds(db, sup.userId!, sup.farmId!), penId], lineIds: [], validFrom: today } });
+    const install = (batchId: string, count: number, extra: object = {}) =>
+      run(sup, { type: "batch.install", payload: { batchId, vocation: "broiler", breedId: breed, hatchDate: today, hatchEstimated: false, count, penId, name: batchId, ...extra } });
+    expect(install("b-80", 80, { chickReceiptId: chk.entityId }).status).toBe("confirmed");
+    expect(install("b-30", 30).status).toBe("confirmed");
+    expect(install("b-100", 100).message).toBe("capacity_exceeded");
+    expect(install("b-100", 100, { waiverReason: "Dérogation validée" }).status).toBe("confirmed");
+
+    const batch = db.batches.find((b) => b.id === "b-80")!;
+    expect(batch.purchaseCost).toBe(80 * 500);
+    const cause = db.lossCauses.find((c) => c.farmId === owner.farmId)!.id;
+
+    // Journal: mortality and weighing.
+    expect(run(sup, { type: "journal.record", payload: { batchId: batch.id, penId, type: "mortality", activityDate: today, mortality: 1, mortalityCauseId: cause } }).status).toBe("confirmed");
+    expect(run(sup, { type: "journal.record", payload: { batchId: batch.id, penId, type: "weighing", activityDate: today, sampleSize: 10, sampleWeightKg: 0.45 } }).status).toBe("confirmed");
+    expect(latestWeightG(batch.id, db.journal)).toBe(45);
+
+    // A loss above the 2 % threshold waits for the owner and notifies them.
+    const loss = run(sup, { type: "loss.declare", payload: { lossType: "birds", quantity: 5, batchId: batch.id, causeId: cause, note: "", activityDate: today } });
+    expect(db.losses.find((l) => l.id === loss.entityId)!.status).toBe("awaiting_confirmation");
+    expect(db.notifications.some((n) => n.userId === owner.userId && n.severity === "critical" && n.href === `/proprietaire/lots/${batch.id}`)).toBe(true);
+
+    // Sale of live birds straight from the batch: no output-stock entry (D-08).
+    const customerId = db.customers.find((c) => c.farmId === owner.farmId)!.id;
+    const broilersBefore = db.outputStock.find((o) => o.farmId === owner.farmId && o.product === "broilers")?.available ?? 0;
+    expect(run(owner, { type: "sale.create", payload: { customerId, source: "batch", product: "broilers", batchId: batch.id, quantity: 20, unitPrice: 3000, activityDate: today } }).status).toBe("confirmed");
+    expect(db.outputStock.find((o) => o.farmId === owner.farmId && o.product === "broilers")?.available ?? 0).toBe(broilersBefore);
+
+    // Headcount reconciles exactly: 80 − 1 dead − 5 lost − 20 sold.
+    expect(batch.currentCount).toBe(54);
+  });
+
+  it("refuses unbalanced egg classes and moves collected eggs to output stock", () => {
+    const layer = db.batches.find((b) => b.vocation === "layer_eggs" && b.state === "in_production" && scopePenIds(db, sup.userId!, sup.farmId!).includes(b.penId))!;
+    const egg = (eggsTotal: number, eggsStandard: number, eggsBroken: number, eggsDowngraded: number) =>
+      run(sup, { type: "journal.record", payload: { batchId: layer.id, penId: layer.penId, type: "eggs", activityDate: today, eggsTotal, eggsStandard, eggsBroken, eggsDowngraded } });
+    expect(egg(100, 90, 5, 10).message).toBe("eggs_unbalanced");
+    const row = () => db.outputStock.find((o) => o.farmId === owner.farmId && o.product === "eggs_standard")!.available;
+    const before = row();
+    expect(egg(100, 90, 4, 6).status).toBe("confirmed");
+    expect(row()).toBe(before + 90);
+
+    // The owner sells eggs from output stock.
+    const customerId = db.customers.find((c) => c.farmId === owner.farmId)!.id;
+    run(owner, { type: "sale.create", payload: { customerId, source: "output_stock", product: "eggs_standard", quantity: 30, unitPrice: 80, activityDate: today } });
+    expect(row()).toBe(before + 60);
+  });
+});
+
+describe("5 · Offline arbitration (TR-03, TR-04)", () => {
+  it("turns the second of two concurrent 30 kg consumptions from 50 kg into an owner-visible anomaly", () => {
+    const item = run(owner, { type: "item.save", payload: { name: "Aliment partagé", category: "feed", unit: "kg", alertThreshold: 0 } }).entityId!;
+    const supplierId = db.suppliers.find((s) => s.farmId === owner.farmId)!.id;
+    run(owner, { type: "receipt.create", payload: { itemId: item, supplierId, donation: false, activityDate: today, quantity: 50, unitCost: 400 } });
+    const sup2: Ctx = { userId: user(DEMO_ACCOUNTS.supervisor2), farmId: owner.farmId };
+    const feed = (who: Ctx) => {
+      const b = db.batches.find((x) => scopePenIds(db, who.userId!, who.farmId!).includes(x.penId) && x.state !== "closed")!;
+      return run(who, { type: "journal.record", payload: { batchId: b.id, penId: b.penId, type: "feed", activityDate: today, feedItemId: item, feedKg: 30 } });
+    };
+    expect(feed(sup).anomaly).toBeUndefined();
+    const second = feed(sup2);
+    expect(second.status).toBe("confirmed"); // the field fact is kept
+    expect(second.anomaly).toBe("insufficient_stock");
+    expect(db.anomalies.filter((a) => a.farmId === owner.farmId && a.status === "open" && a.kind === "insufficient_stock")).not.toHaveLength(0);
+  });
+});
+
+describe("6 · Honest data (R6)", () => {
+  it("leaves unknown values empty instead of zero", () => {
+    const noCost = db.batches.find((b) => b.purchaseCost === null)!;
+    expect(noCost).toBeDefined();
+    const fresh = db.batches.find((b) => !db.journal.some((j) => j.batchId === b.id && j.type === "weighing"));
+    if (fresh) expect(latestWeightG(fresh.id, db.journal)).toBeNull();
+  });
+});
+
+describe("7 · Suspension (SA-03)", () => {
+  it("blocks members while suspended and restores access on reactivation", () => {
+    const admin: Ctx = { userId: user(DEMO_ACCOUNTS.admin), farmId: null };
+    const customers = db.customers.filter((c) => c.farmId === owner.farmId).length;
+    run(admin, { type: "farm.setStatus", payload: { farmId: owner.farmId!, to: "suspended", reason: "test" } });
+    expect(run(owner, { type: "customer.save", payload: { name: "X", contact: "", city: "" } }).message).toBe("farm_suspended");
+    run(admin, { type: "farm.setStatus", payload: { farmId: owner.farmId!, to: "active", reason: "test" } });
+    expect(run(owner, { type: "customer.save", payload: { name: "Y", contact: "", city: "" } }).status).toBe("confirmed");
+    expect(db.customers.filter((c) => c.farmId === owner.farmId).length).toBe(customers + 1);
+  });
+});
