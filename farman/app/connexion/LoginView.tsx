@@ -76,13 +76,15 @@ export function LoginView() {
     <div className="flex min-h-dvh w-full flex-col bg-surface md:flex-row">
       {/* Panneau visuel */}
       <aside className="relative hidden flex-1 flex-col justify-between overflow-hidden bg-navy p-10 text-cream md:sticky md:top-0 md:flex md:h-dvh lg:p-14">
-        <div className="flex items-end gap-6 opacity-90 lg:gap-8">
+        <Image src="/images/field-sunset.webp" alt="" fill priority sizes="50vw" className="photo-grade object-cover" />
+        <div className="absolute inset-0 bg-navy/70" />
+        <div className="relative z-10 flex items-end gap-6 opacity-90 lg:gap-8">
           {MOTIFS.map((mo) => (
             <Image key={mo.src} src={mo.src} alt="" aria-hidden width={mo.w} height={mo.h} className="h-14 w-auto lg:h-16" />
           ))}
         </div>
 
-        <div className="my-6 flex flex-col gap-4 lg:max-w-md">
+        <div className="relative z-10 my-6 flex flex-col gap-4 lg:max-w-md">
           <article className="rounded-md border border-white/15 bg-white/[0.06] p-4">
             <div className="flex items-center justify-between gap-3">
               <span className="text-label-sm text-white/70">{m.pane.fieldRole}</span>
@@ -105,7 +107,7 @@ export function LoginView() {
           </article>
         </div>
 
-        <div className="max-w-md">
+        <div className="relative z-10 max-w-md">
           <span className="mb-5 inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-label-sm font-semibold">
             <Tractor className="size-4 text-sand" aria-hidden />
             {m.pane.tag}

@@ -118,7 +118,7 @@ export function Hero() {
       <div className="relative mt-12 md:mt-16">
         <motion.div style={{ clipPath: clip }} className="relative h-[68vh] min-h-[420px] overflow-hidden md:h-[86vh]">
           <motion.div style={{ y: imgY }} className="absolute inset-[-8%_0]">
-            <Image src="/images/hens-feeder.webp" alt={m.hero.photoAlt} fill priority sizes="100vw" className="photo-grade object-cover" />
+            <Image src="/images/barn-surrounded-by-trees.webp" alt={m.hero.photoAlt} fill priority sizes="100vw" className="photo-grade object-cover" />
           </motion.div>
           <div className="absolute inset-0 bg-gradient-to-t from-[#17130c]/55 via-transparent to-transparent" />
           <div className="absolute bottom-6 left-1/2 hidden -translate-x-1/2 items-center gap-2 font-mono text-label-sm uppercase tracking-[0.2em] text-white/80 md:flex">

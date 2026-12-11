@@ -4,6 +4,7 @@ All photographs are from [Unsplash](https://unsplash.com) and used under the [Un
 
 | File | Source |
 |---|---|
+| `barn-surrounded-by-trees.webp` | Photo by Frances Gunn: https://unsplash.com/photos/barn-surrounded-by-trees-QcBAZ7VREHQ |
 | `hens-feeder.webp` | https://images.unsplash.com/photo-1569466593977-94ee7ed02ec9 |
 | `eggs-hands.webp` | https://images.unsplash.com/photo-1582722872445-44dc5f7e3c8f |
 | `hens-grass.webp` | https://images.unsplash.com/photo-1588597989061-b60ad0eefdbf |

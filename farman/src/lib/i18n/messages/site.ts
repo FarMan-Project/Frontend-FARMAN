@@ -44,7 +44,7 @@ export const landing = defineMessages(
       create: "Créer ma ferme",
       note: "Démo sans compte · données simulées · FR / EN",
       scroll: "Défiler",
-      photoAlt: "Poules rousses autour d’une mangeoire dans un bâtiment d’élevage",
+      photoAlt: "Grange au toit rouge entourée d’arbres verdoyants",
       ticket: {
         label: "Exemple de saisie",
         title: "Saisie du jour",
@@ -174,7 +174,7 @@ export const landing = defineMessages(
       create: "Create my farm",
       note: "No-account demo · simulated data · FR / EN",
       scroll: "Scroll",
-      photoAlt: "Brown hens around a feeder inside a poultry house",
+      photoAlt: "Red-roofed barn surrounded by green trees",
       ticket: {
         label: "Sample entry",
         title: "Today’s entry",

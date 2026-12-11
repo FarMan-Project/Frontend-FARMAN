@@ -18,7 +18,7 @@ import { DEMO_ACCOUNTS, DEMO_PASSWORD } from "@/lib/mock/seed";
 import { useSession } from "@/lib/session";
 
 type Tab = "tour" | "account" | "request";
-const TOUR_IMAGES = ["/images/field-rows.webp", "/images/farmer-field.webp", "/images/hens-grass.webp", "/images/eggs-hands.webp", "/images/grain.webp", "/images/hens-feeder.webp"];
+const TOUR_IMAGES = ["/images/field-rows.webp", "/images/farmer-field.webp", "/images/hens-grass.webp", "/images/egg-tray.webp", "/images/grain.webp", "/images/hens-feeder.webp"];
 
 function Tour() {
   const { m, f } = useT(demo);
