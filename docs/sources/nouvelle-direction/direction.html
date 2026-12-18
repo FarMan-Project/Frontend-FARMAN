@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<!--
+  Source du PDF « FarMan - Nouvelle direction du projet.pdf » (racine du dépôt).
+  Pour le régénérer, depuis la racine du dépôt :
+    google-chrome --headless=new --no-sandbox --disable-gpu --no-pdf-header-footer \
+      --print-to-pdf="FarMan - Nouvelle direction du projet.pdf" \
+      docs/sources/nouvelle-direction/direction.html
+  Polices attendues : Noto Serif et Noto Sans (installées sur le système).
+-->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>FarMan - Nouvelle direction du projet</title>
+<style>
+  @page { size: A4; margin: 17mm 16mm 18mm; }
+  @page :first { margin: 0; }
+  :root { --navy: #22364e; --terra: #b85c38; --cream: #fbf6ee; --sand: #f2e9da; --ink: #1f2328; --muted: #5b6470; --ok: #2f7d4f; --warn: #a2620e; --line: #e3dccf; }
+  * { box-sizing: border-box; }
+  html { font-family: "Noto Sans", sans-serif; font-size: 9.9pt; line-height: 1.48; color: var(--ink); }
+  body { margin: 0; }
+  h1, h2, h3 { font-family: "Noto Serif", serif; color: var(--navy); line-height: 1.2; font-weight: 600; }
+  h1 { font-size: 20pt; margin: 0 0 5mm; break-before: page; padding-bottom: 2.5mm; border-bottom: 2px solid var(--terra); }
+  h1 .num { color: var(--terra); margin-right: 3mm; }
+  h2 { font-size: 13pt; margin: 6mm 0 2mm; break-after: avoid; }
+  h3 { font-size: 10.8pt; margin: 4.5mm 0 1.5mm; break-after: avoid; }
+  p { margin: 0 0 2.4mm; }
+  ul, ol { margin: 0 0 3mm; padding-left: 5.5mm; }
+  li { margin-bottom: 1mm; }
+  strong { color: var(--navy); }
+  code { font-size: 8.6pt; background: #f1eee8; padding: 0 1mm; border-radius: .8mm; }
+  .note, .warn, .tip, .dec { border-left: 3px solid var(--navy); background: #eef2f7; padding: 2.4mm 3.4mm; margin: 3mm 0 4mm; border-radius: 0 1.5mm 1.5mm 0; break-inside: avoid; }
+  .warn { border-color: var(--warn); background: #fbf1e1; }
+  .tip { border-color: var(--ok); background: #eaf4ee; }
+  .dec { border-color: var(--terra); background: #f8ece5; }
+  .note b, .warn b, .tip b, .dec b { display: block; margin-bottom: .6mm; }
+  table { width: 100%; border-collapse: collapse; margin: 2mm 0 4mm; font-size: 9pt; }
+  tr { break-inside: avoid; }
+  th, td { text-align: left; vertical-align: top; padding: 1.5mm 2mm; border-bottom: 1px solid var(--line); }
+  th { background: var(--sand); color: var(--navy); font-weight: 600; }
+  td.c, th.c { text-align: center; }
+  .pill { display: inline-block; padding: 0 1.8mm; border-radius: 3mm; font-size: 8pt; font-weight: 600; white-space: nowrap; }
+  .p-ok { background: #dcefe3; color: #1d5b37; }
+  .p-mid { background: #fbecd2; color: #7a4a09; }
+  .p-no { background: #f6dcd8; color: #8a2c1f; }
+  table.tight td, table.tight th { padding: .9mm 1.6mm; font-size: 8.6pt; }
+  .ui { font-weight: 600; color: var(--navy); background: var(--sand); padding: 0 1.2mm; border-radius: 1mm; white-space: nowrap; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 5mm; }
+  .box { border: 1px solid var(--line); border-radius: 2mm; padding: 3mm 3.5mm; break-inside: avoid; }
+  .box h3 { margin-top: 0; }
+
+  /* Diagrammes */
+  .diagram { margin: 3mm 0 5mm; break-inside: avoid; }
+  .tree { display: flex; flex-direction: column; gap: 2mm; }
+  .lvl { display: flex; align-items: center; gap: 3mm; }
+  .node { border: 1.5px solid var(--navy); border-radius: 2mm; padding: 1.8mm 3mm; background: white; min-width: 46mm; }
+  .node b { display: block; font-family: "Noto Serif", serif; color: var(--navy); font-size: 10.5pt; }
+  .node span { font-size: 8.3pt; color: var(--muted); }
+  .node.org { background: var(--navy); }
+  .node.org b, .node.org span { color: white; }
+  .arrow { color: var(--terra); font-weight: 700; }
+  .flow { display: flex; flex-wrap: wrap; align-items: stretch; gap: 1.6mm; }
+  .step { flex: 1 1 0; min-width: 24mm; border: 1.5px solid var(--navy); border-radius: 2mm; padding: 1.8mm 2mm; background: white; font-size: 8.2pt; }
+  .step b { display: block; color: var(--navy); font-size: 8.8pt; margin-bottom: .6mm; }
+  .step.hl { background: var(--sand); }
+  .sep { align-self: center; color: var(--terra); font-weight: 700; }
+  .states { display: flex; flex-wrap: wrap; align-items: center; gap: 1.6mm; font-size: 8.6pt; }
+  .st { border-radius: 3mm; padding: .9mm 2.6mm; font-weight: 600; border: 1.2px solid; }
+  .s-wait { border-color: #a2620e; color: #7a4a09; background: #fbecd2; }
+  .s-ok { border-color: #2f7d4f; color: #1d5b37; background: #dcefe3; }
+  .s-no { border-color: #a8473a; color: #8a2c1f; background: #f6dcd8; }
+  .s-neu { border-color: var(--navy); color: var(--navy); background: #eef2f7; }
+
+  /* Couverture */
+  .cover { height: 297mm; background: var(--navy); color: white; padding: 28mm 22mm 20mm; display: flex; flex-direction: column; }
+  .cover img { height: 15mm; width: fit-content; background: var(--cream); border-radius: 3mm; padding: 1.5mm 3mm; }
+  .cover .eyebrow { margin-top: 34mm; letter-spacing: .18em; text-transform: uppercase; font-size: 8.8pt; color: #b4c8e6; }
+  .cover h1 { color: white; border: 0; font-size: 34pt; margin: 4mm 0 3mm; break-before: auto; padding: 0; }
+  .cover h1 em { color: #e8a07f; font-style: italic; font-weight: 500; }
+  .cover .lead { font-size: 12pt; color: #dbe5f3; max-width: 150mm; }
+  .cover .grid { margin-top: 12mm; display: grid; grid-template-columns: repeat(2, 1fr); gap: 3.5mm; }
+  .cover .grid div { border: 1px solid rgba(255,255,255,.22); border-radius: 2.5mm; padding: 3mm 3.5mm; font-size: 9pt; color: #dbe5f3; }
+  .cover .grid b { display: block; color: white; font-family: "Noto Serif", serif; font-size: 10.5pt; margin-bottom: .8mm; }
+  .cover .foot { margin-top: auto; display: flex; justify-content: space-between; font-size: 9pt; color: #b4c8e6; border-top: 1px solid rgba(255,255,255,.2); padding-top: 4mm; }
+  .toc ol { list-style: none; padding: 0; }
+  .toc li { font-size: 10.5pt; margin: 2.2mm 0; color: var(--navy); }
+  .toc li span { color: var(--muted); font-size: 9pt; }
+</style>
+</head>
+<body>
+
+<section class="cover">
+  <img src="../../../farman/public/brand/logo-horizontal.png" alt="FarMan">
+  <p class="eyebrow">Document de cadrage · FarMan v2</p>
+  <h1>Nouvelle direction<br><em>du projet.</em></h1>
+  <p class="lead">Ce que devient FarMan : une plateforme générique de gestion d'exploitations animales, organisée en organisations et en agences, calquée sur le Kernel Yowyob, avec un wallet, une marketplace publique et la traçabilité complète des lots.</p>
+  <div class="grid">
+    <div><b>Organisation › Agence › Espace › Lot</b>La ferme devient une organisation à plusieurs sites d'exploitation.</div>
+    <div><b>Une plateforme générique</b>La volaille devient un profil d'élevage parmi d'autres, étudié ici avec le porc.</div>
+    <div><b>Validation par le super-admin</b>Il ne crée plus d'organisation : il valide ou refuse les demandes.</div>
+    <div><b>Wallet, coûts, marketplace</b>Registre financier de l'organisation, coût annuel par agence, marketplace publique classée selon la position du visiteur.</div>
+  </div>
+  <div class="foot"><span>Projet académique · ENSPY Yaoundé · Dépôt Frontend-FARMAN</span><span>18 décembre 2026</span></div>
+</section>
+
+<nav class="toc">
+  <h1 style="break-before: page">Sommaire</h1>
+  <ol>
+    <li>1. En bref <span>· ce qui change, ce qui reste, les décisions prises</span></li>
+    <li>2. Le nouveau modèle : organisations et agences <span>· hiérarchie, vocabulaire, rôles, personnel</span></li>
+    <li>3. Le cycle de vie d'une organisation <span>· validation et actions du super-admin</span></li>
+    <li>4. Une plateforme générique <span>· ce qu'on abstrait et comment</span></li>
+    <li>5. La chaîne de production d'un groupe d'animaux <span>· étude volaille et porc, modèle commun</span></li>
+    <li>6. Stocks de l'organisation et des agences <span>· transferts inter-agences</span></li>
+    <li>7. Wallet et coûts d'exploitation</li>
+    <li>8. Marketplace et géolocalisation <span>· publique, classée selon la position du visiteur</span></li>
+    <li>9. Dev Starter et Kernel Yowyob <span>· ce qui existe et comment le simuler fidèlement</span></li>
+    <li>10. Impact sur l'application actuelle</li>
+    <li>11. Feuille de route</li>
+    <li>12. Points à trancher</li>
+  </ol>
+</nav>
+
+<!-- =============================================================== 1 -->
+<h1><span class="num">1</span>En bref</h1>
+
+<p>Le MVP P0 livré le 11/12/2026 gère <strong>une ferme avicole</strong> : un propriétaire, des superviseurs, des enclos et des lots. La nouvelle direction élargit ce cadre sur trois axes :</p>
+<ul>
+  <li><strong>Plus large</strong> : une organisation possède plusieurs agences, c'est-à-dire plusieurs sites d'exploitation, chacun avec son catalogue, ses ressources, son stock et son activité.</li>
+  <li><strong>Plus générique</strong> : l'application doit pouvoir suivre n'importe quel élevage. La volaille reste le cas traité en premier, mais elle devient un <em>profil d'élevage</em> parmi d'autres.</li>
+  <li><strong>Plus ouverte</strong> : un wallet pour piloter l'argent de l'organisation, et une marketplace publique où tout visiteur du site trouve les produits des agences proches de lui. Les données restent simulées, mais suivent la structure, les formats et la logique du Kernel Yowyob, pour qu'un branchement réel se limite plus tard à remplacer le serveur simulé.</li>
+</ul>
+
+<h2>Les dix demandes et leur traduction</h2>
+<table>
+  <tr><th style="width:5%">N°</th><th style="width:32%">Demande</th><th>Ce que ce document propose</th><th style="width:9%">Partie</th></tr>
+  <tr><td>1</td><td>Organisation et agences à la place de la ferme</td><td>Hiérarchie Organisation › Agence › Espace d'élevage › Lot ; le propriétaire devient <em>business owner</em>, le superviseur devient <em>responsable d'agence</em> ; demandes de personnel.</td><td>2</td></tr>
+  <tr><td>2</td><td>Le super-admin valide au lieu de créer</td><td>Cycle demande › en attente › validée ou refusée ; liste des organisations avec ses boutons d'action sur chaque ligne.</td><td>3</td></tr>
+  <tr><td>3</td><td>Boutons Marketplace et géolocalisation sur l'accueil</td><td>Un bouton Marketplace et un bouton de localisation sur la page d'accueil. Une fois la localisation activée, l'accueil affiche « Vous êtes actuellement à … ».</td><td>8</td></tr>
+  <tr><td>4</td><td>Monter en abstraction</td><td>Dix éléments à abstraire, portés par des <em>profils d'élevage</em> configurables.</td><td>4</td></tr>
+  <tr><td>5</td><td>Wallet et coûts d'exploitation annuels</td><td>Registre interne de l'organisation ; coût annuel par organisation et par agence ; le responsable voit celui de son agence.</td><td>7</td></tr>
+  <tr><td>6–7</td><td>Dev Starter et endpoints du Kernel</td><td>Inventaire de l'API Kernel (1 737 chemins) et correspondance avec les besoins de FarMan. Pas de connexion pour l'instant : le serveur simulé reprend la structure du Kernel.</td><td>9</td></tr>
+  <tr><td>8</td><td>Chaîne de production réelle et abstraite</td><td>Étude volaille (chair et ponte) et porc, puis un modèle commun du parcours d'un groupe d'animaux.</td><td>5</td></tr>
+  <tr><td>9</td><td>Nouvel utilisateur de la marketplace</td><td>Le visiteur, sans compte : il consulte les catalogues publiés, filtrés et classés selon sa position, et contacte l'agence.</td><td>8</td></tr>
+  <tr><td>10</td><td>Stocks de l'organisation et des agences</td><td>Stock par agence, transferts inter-agences en trois temps (demande, expédition, réception).</td><td>6</td></tr>
+</table>
+
+<h2>Décisions prises le 18/12/2026</h2>
+<div class="dec"><b>Réponses du porteur du projet</b>
+<ul style="margin:0">
+  <li><strong>Wallet</strong> : un registre interne d'abord (solde, crédits, débits, historique), sans argent réel. Le wallet du Kernel, avec recharge et retrait par mobile money, sera branché plus tard.</li>
+  <li><strong>Marketplace</strong> : publique, accessible depuis la page d'accueil sans compte. Tout visiteur consulte les catalogues, filtrés et classés selon sa position, et contacte l'agence. Pas de commande ni de paiement pour l'instant.</li>
+  <li><strong>Pas de connexion au Kernel pour l'instant</strong> : on reste sur des données et un serveur simulés, qui suivent la structure, les formats et la logique du Kernel.</li>
+  <li><strong>Second élevage étudié</strong> : le porc, en complément de la volaille.</li>
+  <li><strong>Saisies dans une agence</strong> : faites par le responsable d'agence seul. Le personnel est une ressource gérée (affectation, coût), sans compte dans l'application.</li>
+</ul></div>
+
+<h2>Ce qui ne change pas</h2>
+<ul>
+  <li><strong>Les règles R1 à R6</strong> restent la base : isolation, idempotence, faits préservés, contrôle au moment de valider, données insuffisantes affichées N/A. Seule R4 évolue (partie 7) pour laisser le responsable voir les coûts de son agence.</li>
+  <li><strong>La saisie hors ligne</strong> et sa file de synchronisation restent au cœur de l'usage terrain.</li>
+  <li><strong>Les 17 parcours P0</strong> continuent de fonctionner : ils deviennent le profil « volaille » de la plateforme générique.</li>
+</ul>
+<div class="warn"><b>Le document de travail « FarMan v2 : prompt pour Claude Code » est en partie dépassé</b>Il désigne <code>farman-web/</code> comme dossier de travail : l'application se trouve désormais dans <code>farman/</code>, et <code>farman-web/</code> a été supprimé. Il prévoit aussi que le superviseur ne voie aucun coût, et que la marketplace ne soit qu'un onglet vide. Le présent document le remplace sur ces trois points.</div>
+
+<!-- =============================================================== 2 -->
+<h1><span class="num">2</span>Le nouveau modèle : organisations et agences</h1>
+
+<h2>La hiérarchie</h2>
+<div class="diagram">
+  <div class="tree">
+    <div class="lvl"><div class="node org"><b>Organisation</b><span>Le compte qui détient les ressources · un business owner · un wallet</span></div></div>
+    <div class="lvl" style="padding-left:10mm"><span class="arrow">└▶</span><div class="node"><b>Agence</b><span>Un site d'exploitation · son catalogue, ses ressources, son stock, son activité · un responsable</span></div><div class="node"><b>Agence</b><span>Autre site, même organisation</span></div></div>
+    <div class="lvl" style="padding-left:22mm"><span class="arrow">└▶</span><div class="node"><b>Espace d'élevage</b><span>Ligne, bâtiment, enclos, loge, case… organisés en arbre, avec une capacité</span></div></div>
+    <div class="lvl" style="padding-left:34mm"><span class="arrow">└▶</span><div class="node"><b>Lot</b><span>Un groupe d'animaux suivi de son arrivée à sa sortie · peut occuper plusieurs espaces, dans plusieurs agences</span></div></div>
+  </div>
+</div>
+<p>Dans le MVP, la ferme jouait à la fois le rôle de l'organisation (qui possède) et celui du site (où l'on élève). La séparation des deux permet à un même business owner de gérer plusieurs sites, avec des responsables, des stocks et des coûts distincts, tout en gardant une vue consolidée.</p>
+<p>Le Kernel Yowyob porte déjà cette hiérarchie : il gère des organisations, des agences rattachées à une organisation, et des <em>espaces physiques</em> organisés en arbre sous chaque agence, avec une capacité et un type (partie 9).</p>
+
+<h2>Le vocabulaire</h2>
+<table>
+  <tr><th style="width:24%">Dans le MVP</th><th style="width:28%">Dans la v2</th><th>Remarque</th></tr>
+  <tr><td>Ferme</td><td><strong>Organisation</strong></td><td>Le mot « ferme » disparaît de l'interface, sauf contexte légitime (par exemple « ferme avicole » comme type d'activité).</td></tr>
+  <tr><td>—</td><td><strong>Agence</strong></td><td>Nouveau niveau : le site d'exploitation.</td></tr>
+  <tr><td>Propriétaire</td><td><strong>Business owner</strong> (propriétaire d'organisation)</td><td>Possède l'organisation, décide des affectations, voit toutes les finances.</td></tr>
+  <tr><td>Superviseur</td><td><strong>Responsable d'agence</strong></td><td>Dirige une agence et fait les saisies de terrain.</td></tr>
+  <tr><td>Ligne, enclos</td><td><strong>Espace d'élevage</strong></td><td>Terme générique ; chaque profil d'élevage nomme ses espaces (enclos, loge, case, bassin).</td></tr>
+  <tr><td>Sujets, poussins</td><td><strong>Effectif</strong>, <strong>jeunes animaux</strong></td><td>Les mots propres à une espèce viennent du profil d'élevage (partie 4).</td></tr>
+  <tr><td>Lot</td><td><strong>Lot</strong></td><td>Inchangé : un groupe d'animaux d'une même arrivée ou d'une même naissance.</td></tr>
+  <tr><td>—</td><td><strong>Visiteur</strong></td><td>Toute personne sur le site public, sans compte : c'est l'utilisateur de la marketplace (partie 8).</td></tr>
+</table>
+
+<h2>Les rôles et leurs droits</h2>
+<table class="tight">
+  <tr><th style="width:36%">Droit</th><th class="c">Super-admin</th><th class="c">Business owner</th><th class="c">Responsable d'agence</th><th class="c">Visiteur (sans compte)</th></tr>
+  <tr><td>Demander la création d'une organisation</td><td class="c">—</td><td class="c">✔</td><td class="c">—</td><td class="c">—</td></tr>
+  <tr><td>Valider, refuser, suspendre, fermer une organisation</td><td class="c">✔</td><td class="c">—</td><td class="c">—</td><td class="c">—</td></tr>
+  <tr><td>Créer une agence, nommer son responsable</td><td class="c">—</td><td class="c">✔</td><td class="c">—</td><td class="c">—</td></tr>
+  <tr><td>Affecter le personnel aux agences</td><td class="c">—</td><td class="c">✔</td><td class="c">demande</td><td class="c">—</td></tr>
+  <tr><td>Configurer espaces, profils d'élevage, référentiels</td><td class="c">—</td><td class="c">✔</td><td class="c">son agence</td><td class="c">—</td></tr>
+  <tr><td>Saisies de terrain (journal, soins, pertes, installation)</td><td class="c">—</td><td class="c">✔</td><td class="c">son agence</td><td class="c">—</td></tr>
+  <tr><td>Stocks, réceptions, transferts</td><td class="c">—</td><td class="c">toutes agences</td><td class="c">son agence</td><td class="c">—</td></tr>
+  <tr><td>Ventes, prix, marges, résultat</td><td class="c">—</td><td class="c">✔</td><td class="c">—</td><td class="c">—</td></tr>
+  <tr><td>Wallet de l'organisation</td><td class="c">—</td><td class="c">✔</td><td class="c">—</td><td class="c">—</td></tr>
+  <tr><td>Coûts d'exploitation annuels</td><td class="c">—</td><td class="c">organisation et agences</td><td class="c">son agence</td><td class="c">—</td></tr>
+  <tr><td>Données d'élevage d'une organisation</td><td class="c">jamais</td><td class="c">✔</td><td class="c">son agence</td><td class="c">—</td></tr>
+  <tr><td>Publier le catalogue d'une agence</td><td class="c">—</td><td class="c">✔</td><td class="c">—</td><td class="c">—</td></tr>
+  <tr><td>Consulter la marketplace (publique)</td><td class="c">✔</td><td class="c">✔</td><td class="c">✔</td><td class="c">✔</td></tr>
+</table>
+<p>Un même compte peut cumuler des rôles dans des organisations différentes, comme dans le MVP où un utilisateur pouvait appartenir à plusieurs fermes. La sélection du contexte (organisation, puis agence) se fait à la connexion ; le Kernel propose pour cela <code>/api/auth/select-context</code> et <code>/api/auth/me/memberships</code>.</p>
+
+<h2>Le personnel et les demandes de personnel</h2>
+<p>Le personnel d'une agence (ouvriers, soigneurs, gardiens) est une <strong>ressource</strong> de l'organisation, au même titre que le matériel : il n'a pas de compte dans l'application, puisque seul le responsable d'agence saisit. Le business owner tient la liste du personnel, l'affecte aux agences et en connaît le coût, qui entre dans le coût d'exploitation de l'agence.</p>
+<div class="diagram">
+  <div class="flow">
+    <div class="step hl"><b>1. Demande</b>Le responsable d'agence demande du personnel : nombre, fonction, période, motif.</div><span class="sep">▶</span>
+    <div class="step"><b>2. Examen</b>Le business owner voit la demande dans son tableau de bord.</div><span class="sep">▶</span>
+    <div class="step"><b>3. Décision</b>Acceptée (avec les personnes affectées) ou refusée (motif obligatoire).</div><span class="sep">▶</span>
+    <div class="step"><b>4. Affectation</b>Le personnel apparaît dans les ressources de l'agence, avec sa date de début.</div>
+  </div>
+</div>
+<p>Le Kernel porte ce type de circuit sous la forme d'une demande suivie d'une décision (<code>/delegation/change-requests</code> puis <code>/decision</code>) et dispose d'un module RH (<code>/api/hrm/employees</code>) : le serveur simulé reprendra cette forme.</p>
+
+<!-- =============================================================== 3 -->
+<h1><span class="num">3</span>Le cycle de vie d'une organisation</h1>
+
+<p>Le super-administrateur ne crée plus d'organisation. Le business owner en fait la demande lors de son inscription ; le super-administrateur la valide ou la refuse. Il garde la main sur la vie de la plateforme : suspendre, réactiver, fermer.</p>
+<div class="diagram">
+  <div class="states">
+    <span class="st s-neu">Demande soumise</span><span class="sep">▶</span>
+    <span class="st s-wait">En attente</span><span class="sep">▶</span>
+    <span class="st s-ok">Validée → Active</span><span class="sep">⇄</span>
+    <span class="st s-wait">Suspendue</span><span class="sep">▶</span>
+    <span class="st s-no">Fermée</span>
+  </div>
+  <div class="states" style="margin-top:2mm; padding-left:40mm">
+    <span class="sep">└▶</span><span class="st s-no">Refusée (motif obligatoire)</span><span style="color:var(--muted)">· le demandeur peut corriger et soumettre à nouveau</span>
+  </div>
+</div>
+<p>Toute décision du super-admin demande un <strong>motif</strong>, conservé dans l'historique de l'organisation et visible du business owner. Les membres d'une organisation suspendue ou fermée perdent l'accès ; ses données sont conservées. La vérification de conformité (documents légaux, KYC) n'est pas traitée pour l'instant ; le Kernel dispose d'un service KYC et de revues de profil qui pourront la porter plus tard.</p>
+
+<h2>La liste des organisations du super-admin</h2>
+<p>Les actions sont des <strong>boutons placés sur chaque ligne</strong> de la liste, et non dans un menu ou une page séparée. Une action impossible dans l'état courant reste visible, désactivée, avec sa raison au survol.</p>
+<table>
+  <tr><th style="width:18%">Action</th><th style="width:30%">Disponible quand l'organisation est…</th><th>Effet</th><th style="width:22%">Équivalent Kernel</th></tr>
+  <tr><td><span class="ui">Valider</span></td><td>En attente</td><td>L'organisation devient active ; le business owner est prévenu.</td><td><code>POST …/approve</code></td></tr>
+  <tr><td><span class="ui">Refuser</span></td><td>En attente</td><td>Refus avec motif ; le demandeur peut corriger.</td><td><code>POST …/reject</code></td></tr>
+  <tr><td><span class="ui">Suspendre</span></td><td>Active</td><td>Accès bloqué pour tous les membres, données conservées.</td><td><code>POST …/suspend</code></td></tr>
+  <tr><td><span class="ui">Réactiver</span></td><td>Suspendue</td><td>Accès rétabli.</td><td><code>POST …/reopen</code></td></tr>
+  <tr><td><span class="ui">Supprimer</span></td><td>Suspendue ou refusée</td><td>Fermeture définitive : l'organisation disparaît des listes actives, ses données sont archivées (voir ci-dessous).</td><td><code>POST …/close</code></td></tr>
+  <tr><td><span class="ui">Voir la fiche</span></td><td>Toujours</td><td>Métadonnées seules : nom, business owner, agences, statut, historique des décisions. Jamais de données d'élevage.</td><td><code>GET /api/organizations/{id}</code></td></tr>
+</table>
+<p>La liste propose aussi des filtres par statut (en attente en premier), la recherche, le tri et la pagination, déjà en partie présents dans la console du MVP.</p>
+<p>Le serveur simulé reprend ces actions telles que le Kernel les définit : même nom, même corps de requête (<code>{ reason }</code>), mêmes statuts et mêmes transitions permises.</p>
+<div class="dec"><b>« Supprimer » : une fermeture, pas un effacement</b>Le Kernel n'expose pas d'effacement d'organisation, seulement une fermeture motivée (<code>close</code>). C'est aussi plus sûr : une organisation porte des faits (ventes, mouvements de stock, mouvements du wallet) qu'on ne doit pas effacer (R3). Proposition : le bouton s'appelle <em>Supprimer</em> dans l'interface, demande une confirmation renforcée et un motif, et ferme l'organisation. Un effacement réel des données personnelles, sur demande, relèverait d'une procédure à part. <em>À confirmer, partie 12.</em></div>
+
+<!-- =============================================================== 4 -->
+<h1><span class="num">4</span>Une plateforme générique</h1>
+
+<p>Le MVP code en dur ce qui est propre à la volaille : les six blocs du journal (aliment, eau, œufs, mortalité, pesée, observation), les vocations (chair, ponte, poussins), le taux de ponte, l'indice de consommation, les codes de lot <code>PON-</code> et <code>CHR-</code>. Pour gérer n'importe quel élevage sans réécrire l'application à chaque espèce, il faut que ces éléments deviennent des <strong>données de configuration</strong>, regroupées dans un <strong>profil d'élevage</strong>.</p>
+
+<h2>Le principe : le profil d'élevage</h2>
+<p>Un profil d'élevage décrit une espèce et un mode de production : « volaille de chair », « poule pondeuse », « porc naisseur-engraisseur ». Il fournit à l'application tout ce qui dépend de l'espèce. L'application, elle, ne connaît que des notions générales : lot, effectif, stade, espace, mesure, événement, produit, indicateur. Chaque agence déclare les profils qu'elle pratique, et chaque lot est rattaché à un profil.</p>
+<div class="tip"><b>Ce que cela garantit</b>Ajouter une espèce revient à écrire un nouveau profil, pas à modifier le code. Les parcours volaille du MVP deviennent les profils « volaille de chair » et « poule pondeuse », et doivent fonctionner à l'identique.</div>
+
+<h2>Dix éléments à abstraire</h2>
+<table>
+  <tr><th style="width:4%">N°</th><th style="width:19%">Élément</th><th style="width:30%">Aujourd'hui (codé pour la volaille)</th><th>Proposition</th></tr>
+  <tr><td>1</td><td><strong>Espèce et mode de production</strong></td><td>Vocations fixes : chair, ponte, poussins.</td><td>Un <em>profil d'élevage</em> par espèce et par mode, rattaché à un type d'activité (référentiel modifiable : volaille, porcin, bovin, pisciculture, mixte…). À relier aux <code>business-domains</code> du Kernel.</td></tr>
+  <tr><td>2</td><td><strong>Unité de comptage</strong></td><td>Toujours des têtes.</td><td>Le profil fixe comment on compte : par tête (volaille, porc), par individu identifié (truie, vache), ou par estimation (biomasse en pisciculture). L'effectif peut être « compté » ou « estimé », et l'interface le dit.</td></tr>
+  <tr><td>3</td><td><strong>Mode de suivi</strong></td><td>Suivi collectif uniquement.</td><td>Collectif (le lot), individuel (chaque animal a un identifiant, une boucle) ou mixte (truies suivies une par une, porcelets en bandes).</td></tr>
+  <tr><td>4</td><td><strong>Stades de vie</strong></td><td>Catégories volaille (démarrage, croissance, finition).</td><td>Le profil déclare ses stades, avec leurs bornes d'âge et de poids, et les transitions autorisées. Déjà amorcé : les catégories du MVP sont versionnées et bornées.</td></tr>
+  <tr><td>5</td><td><strong>Mesures du journal</strong></td><td>Six blocs fixes dans le code.</td><td>Un catalogue de mesures typées : nom, unité, bornes, contrôles, stades concernés. Le profil choisit les siennes : ponte et classes d'œufs pour la pondeuse ; mise bas, sevrage et GMQ pour le porc. L'écran du journal se construit à partir du profil.</td></tr>
+  <tr><td>6</td><td><strong>Événements du cycle</strong></td><td>Installation, transitions d'état, reclassement.</td><td>Un jeu d'événements génériques (entrée, répartition, transfert, scission, fusion, naissance, sevrage, sortie, clôture), dont le profil active ceux qui le concernent.</td></tr>
+  <tr><td>7</td><td><strong>Produits de sortie</strong></td><td>Œufs standard, déclassés, poussins, poulets, poules de réforme.</td><td>Le profil déclare ce que l'élevage produit (œufs, porcelets, lait, animaux vifs, carcasses) et comment chaque produit entre dans le stock de sortie.</td></tr>
+  <tr><td>8</td><td><strong>Indicateurs</strong></td><td>Taux de ponte, indice de consommation, mortalité.</td><td>Un registre de formules : chaque indicateur déclare sa formule, sa source, ses unités et le profil qui l'utilise. Les indicateurs communs (mortalité, coût de revient, marge) restent partagés. La règle R6 s'applique à tous.</td></tr>
+  <tr><td>9</td><td><strong>Plan sanitaire</strong></td><td>Échéances volaille (Newcastle, Gumboro…).</td><td>Des protocoles types par profil : un acte, un produit, un âge ou un délai après un événement (par exemple « fer au porcelet, 3 jours après la naissance »). Les échéances d'un lot se calculent à partir du protocole.</td></tr>
+  <tr><td>10</td><td><strong>Vocabulaire et codes</strong></td><td>« Poussins », « enclos », codes <code>PON-</code>, <code>CHR-</code>.</td><td>Le profil fournit ses libellés en FR et en EN (enclos, loge, case, bassin ; poussins, porcelets) et le préfixe de ses codes de lot. Les dictionnaires génériques restent la base.</td></tr>
+</table>
+
+<h2>Comment le faire</h2>
+<ol>
+  <li><strong>Décrire les profils comme des données versionnées</strong>, comme les catégories du MVP : un profil modifié devient une nouvelle version, les lots en cours gardent la leur.</li>
+  <li><strong>Livrer trois profils de départ</strong> : volaille de chair, poule pondeuse (reprise exacte du MVP), porc naisseur-engraisseur (étude de la partie 5).</li>
+  <li><strong>Remplacer le code spécifique par une lecture du profil</strong> écran par écran : d'abord le journal, puis les indicateurs, puis le plan sanitaire. À chaque étape, les tests des parcours volaille doivent rester verts.</li>
+  <li><strong>Laisser le business owner adapter un profil</strong> (ajouter une mesure, renommer un espace, modifier un protocole), sans pouvoir supprimer ce que des lots ont déjà utilisé.</li>
+  <li><strong>Ne pas abstraire plus que nécessaire</strong> : deux espèces étudiées à fond valent mieux qu'un modèle universel jamais éprouvé. Un troisième profil (pisciculture, avec un effectif estimé) servira de test de robustesse.</li>
+</ol>
+
+<!-- =============================================================== 5 -->
+<h1><span class="num">5</span>La chaîne de production d'un groupe d'animaux</h1>
+
+<p>L'objectif est de suivre dans l'application un groupe d'animaux depuis son arrivée jusqu'à sa sortie du système de l'organisation : savoir à tout moment <strong>combien ils sont</strong>, <strong>où ils sont</strong>, <strong>quels soins ils ont reçus</strong> et <strong>lesquels ils doivent recevoir</strong>. Cette partie étudie deux élevages réels, puis en tire un modèle commun.</p>
+<div class="warn"><b>Ordres de grandeur</b>Les durées et âges ci-dessous sont des repères courants pour l'élevage en Afrique de l'Ouest et centrale. Ils varient selon les souches, l'alimentation et le climat, et doivent être validés avec un zootechnicien ou un vétérinaire avant de servir de valeurs par défaut.</div>
+
+<h2>Élevage 1 : la volaille</h2>
+<div class="two">
+  <div class="box"><h3>Poulet de chair</h3>
+    <ul style="margin:0">
+      <li><strong>Arrivée</strong> : poussins d'un jour achetés à un couvoir, souvent déjà vaccinés contre la maladie de Marek.</li>
+      <li><strong>Stades</strong> : démarrage (0–14 j), croissance (15–28 j), finition (29 j à la vente).</li>
+      <li><strong>Suivi quotidien</strong> : aliment, eau, mortalité, pesées d'échantillons.</li>
+      <li><strong>Santé</strong> : vaccins Newcastle et Gumboro dans les premières semaines, anticoccidiens, vitamines.</li>
+      <li><strong>Sortie</strong> : vente des animaux vifs vers 35–45 jours, en une ou plusieurs fois.</li>
+      <li><strong>Après</strong> : vide sanitaire de deux semaines ou plus, nettoyage et désinfection.</li>
+      <li><strong>Indicateurs</strong> : poids moyen, indice de consommation, mortalité, coût de revient du kilo.</li>
+    </ul></div>
+  <div class="box"><h3>Poule pondeuse</h3>
+    <ul style="margin:0">
+      <li><strong>Arrivée</strong> : poussins d'un jour ou poulettes prêtes à pondre.</li>
+      <li><strong>Stades</strong> : poussin, poulette (jusqu'à 16–18 semaines), pondeuse en production, réforme.</li>
+      <li><strong>Mouvement</strong> : transfert du bâtiment d'élevage vers le bâtiment de ponte, vers 16–18 semaines.</li>
+      <li><strong>Suivi quotidien</strong> : aliment, eau, mortalité, œufs collectés par classe (standard, cassés, déclassés).</li>
+      <li><strong>Production</strong> : entrée en ponte vers 18–20 semaines, ponte jusqu'à 72–80 semaines environ.</li>
+      <li><strong>Sortie</strong> : réforme et vente des poules, ou mortalité.</li>
+      <li><strong>Indicateurs</strong> : taux de ponte, œufs par poule, consommation par œuf.</li>
+    </ul></div>
+</div>
+
+<h2>Élevage 2 : le porc (naisseur-engraisseur)</h2>
+<div class="box">
+  <ul style="margin:0">
+    <li><strong>Reproducteurs</strong> : truies et verrats, suivis <em>individuellement</em> (une boucle, un numéro) sur plusieurs années.</li>
+    <li><strong>Reproduction</strong> : saillie ou insémination, puis gestation d'environ 114 jours (« 3 mois, 3 semaines, 3 jours »), puis mise bas en maternité.</li>
+    <li><strong>Naissance</strong> : une portée de 8 à 12 porcelets en moyenne. <em>La naissance crée un nouveau groupe d'animaux à l'intérieur de l'organisation</em>, ce qui n'existe pas en volaille de chair.</li>
+    <li><strong>Soins des porcelets</strong> : fer injectable dans les premiers jours, coupe des dents et de la queue selon les pratiques, castration éventuelle, déparasitage.</li>
+    <li><strong>Sevrage</strong> : vers 21–35 jours ; les porcelets quittent la truie et sont regroupés en bandes par âge. Plusieurs portées peuvent former une seule bande.</li>
+    <li><strong>Post-sevrage</strong> : jusqu'à environ 25–30 kg, en cases.</li>
+    <li><strong>Engraissement</strong> : jusqu'à environ 90–110 kg, soit 5 à 7 mois d'âge, puis vente ou abattage.</li>
+    <li><strong>Santé</strong> : biosécurité stricte contre la peste porcine africaine, maladie sans vaccin présente dans la région et qui impose des restrictions de mouvement. Déparasitage et vaccinations selon le plan du vétérinaire.</li>
+    <li><strong>Indicateurs</strong> : porcelets sevrés par truie et par an, taux de mortalité par stade, GMQ (gain moyen quotidien), indice de consommation, coût de revient du kilo.</li>
+  </ul>
+</div>
+
+<h2>Ce que la comparaison révèle</h2>
+<table>
+  <tr><th style="width:22%">Aspect</th><th style="width:30%">Volaille</th><th style="width:30%">Porc</th><th>Conséquence pour le modèle</th></tr>
+  <tr><td>Origine des animaux</td><td>Achat de poussins</td><td>Naissance sur place, plus quelques achats</td><td>Un lot naît d'un achat <em>ou</em> d'une naissance interne, avec ses parents.</td></tr>
+  <tr><td>Suivi</td><td>Collectif</td><td>Individuel (reproducteurs) et collectif (bandes)</td><td>Un lot peut contenir des animaux identifiés.</td></tr>
+  <tr><td>Mouvements</td><td>Transfert vers la ponte</td><td>Maternité, post-sevrage, engraissement</td><td>Transfert, scission et fusion de lots, avec généalogie.</td></tr>
+  <tr><td>Production</td><td>Œufs (ponte)</td><td>Porcelets, puis animaux finis</td><td>Un produit de sortie peut être un stock (œufs) ou un nouveau lot (porcelets).</td></tr>
+  <tr><td>Durée</td><td>6 semaines à 18 mois</td><td>Plusieurs années pour une truie</td><td>Des lots de longue durée, avec des cycles répétés.</td></tr>
+</table>
+
+<h2>Le modèle commun : le parcours d'un lot</h2>
+<div class="diagram">
+  <div class="flow">
+    <div class="step hl"><b>1. Entrée</b>Achat (réception) ou naissance interne. Le lot reçoit un code, un profil, un effectif initial, une origine.</div><span class="sep">▶</span>
+    <div class="step hl"><b>2. Répartition</b>Le lot est réparti dans les espaces d'une ou de plusieurs agences : chaque part devient un sous-lot lié à son lot d'origine.</div><span class="sep">▶</span>
+    <div class="step"><b>3. Vie du lot</b>Stades successifs ; mesures quotidiennes ; soins reçus et soins dus ; pertes.</div><span class="sep">▶</span>
+    <div class="step"><b>4. Mouvements</b>Transfert d'espace ou d'agence, scission, fusion, reclassement.</div><span class="sep">▶</span>
+    <div class="step"><b>5. Production</b>Œufs ou lait vers le stock de sortie ; naissances vers de nouveaux lots.</div><span class="sep">▶</span>
+    <div class="step"><b>6. Sorties</b>Vente, abattage, réforme, mort, vol, perte.</div><span class="sep">▶</span>
+    <div class="step"><b>7. Clôture</b>Effectif nul, bilan figé, vide sanitaire de l'espace.</div>
+  </div>
+</div>
+
+<h3>L'arrivée et la répartition entre agences</h3>
+<p>C'est le cas décrit dans la demande : un lot arrive dans l'organisation, puis il est réparti dans les enclos de différentes agences.</p>
+<ol>
+  <li>Le business owner enregistre la réception (fournisseur, effectif, coût, date). Le lot d'origine est créé au niveau de l'organisation.</li>
+  <li>Il prépare un <strong>plan de répartition</strong> : combien d'animaux vers quelle agence.</li>
+  <li>Chaque responsable d'agence confirme l'arrivée chez lui et installe sa part dans ses espaces. La capacité est contrôlée au moment de valider (R5), et l'écart entre prévu et reçu est enregistré.</li>
+  <li>Chaque part devient un <strong>sous-lot</strong> qui garde le lien vers le lot d'origine. On peut remonter de n'importe quel sous-lot jusqu'à la réception, ou suivre une réception jusqu'à toutes ses parts et leurs ventes.</li>
+</ol>
+<p>Le Kernel propose déjà une traçabilité de lots avec généalogie, remontée vers l'origine et suivi vers l'aval (<code>/api/product-core/traceability/lots</code>, <code>/genealogy</code>, <code>/trace-backward</code>, <code>/trace-forward</code>). Le serveur simulé reprendra ce modèle (lot, lien de généalogie, remontée et suivi aval) ; il restera à vérifier, au moment d'un branchement, qu'il convient à des animaux vivants et pas seulement à des produits.</p>
+
+<h3>Savoir combien ils sont et quels soins ils doivent recevoir</h3>
+<ul>
+  <li><strong>Effectif</strong> = effectif initial + naissances + transferts entrants − transferts sortants − morts − pertes − ventes − sorties. Il est calculé à partir des événements, jamais saisi. Chaque terme reste consultable, ce qui permet de justifier le chiffre.</li>
+  <li><strong>Soins reçus</strong> : l'historique des actes sanitaires du lot et, en suivi individuel, de chaque animal.</li>
+  <li><strong>Soins dus</strong> : les échéances calculées à partir du protocole du profil, de l'âge du lot et de ses événements (naissance, sevrage). Une échéance dépassée devient une alerte, comme dans le MVP.</li>
+</ul>
+
+<!-- =============================================================== 6 -->
+<h1><span class="num">6</span>Stocks de l'organisation et des agences</h1>
+
+<p>Chaque agence a son propre stock : aliments, produits vétérinaires, matériel, et son stock de sortie (œufs, animaux prêts à la vente). L'organisation voit la somme de tous ses stocks. Les règles du MVP restent valables pour chaque stock : coût moyen pondéré recalculé à chaque entrée et jamais modifié à la main, seuils d'alerte, réceptions, sorties, péremptions.</p>
+
+<h2>Les transferts inter-agences</h2>
+<div class="diagram">
+  <div class="flow">
+    <div class="step hl"><b>1. Demande</b>Agence source, agence destinataire, article, quantité, référence.</div><span class="sep">▶</span>
+    <div class="step"><b>2. Expédition</b>La quantité sort du stock source à son CMP. Elle est « en transit ».</div><span class="sep">▶</span>
+    <div class="step"><b>3. Réception</b>L'agence destinataire confirme la quantité reçue ; l'écart éventuel est enregistré comme une perte motivée.</div><span class="sep">▶</span>
+    <div class="step"><b>4. Valorisation</b>L'entrée est valorisée au coût de sortie, et le CMP de la destination est recalculé.</div>
+  </div>
+</div>
+<ul>
+  <li>Un transfert peut être annulé avant l'expédition, ou corrigé avec une trace (R3).</li>
+  <li>Le stock source est revérifié au moment d'expédier (R5). Les transferts sont idempotents (R2) : une expédition renvoyée deux fois ne sort qu'une fois du stock.</li>
+  <li>Qui demande ? Le responsable de l'agence destinataire, ou le business owner. Qui expédie ? Le responsable de l'agence source. Le business owner voit tous les transferts en cours.</li>
+</ul>
+<p>Ce cycle est celui du Kernel, que le serveur simulé reprendra : <code>POST /api/stock/transfers</code> (demande avec agence source et agence cible), puis <code>/ship</code>, <code>/receive</code>, <code>/cancel</code>, <code>/amend</code>. Il propose aussi les soldes et mouvements par agence (<code>/api/stock/balances/agency</code>, <code>/api/stock/movements/agency</code>) et un inventaire consolidé par organisation et par agence (<code>generalized-inventory</code>).</p>
+
+<h2>Un stock central ?</h2>
+<p>Certaines organisations achètent en gros pour toutes leurs agences. Deux options : un <strong>dépôt</strong>, agence sans élevage qui ne fait que stocker et transférer ; ou un stock « organisation » sans lieu. La première option est plus simple et plus fidèle au terrain : un stock est toujours quelque part. Le Kernel connaît d'ailleurs des entrepôts (<code>/api/warehouses</code>). <em>À trancher, partie 12.</em></p>
+
+<h2>Les ressources</h2>
+<p>Le matériel (abreuvoirs, couveuses, véhicules) et le personnel sont des ressources de l'organisation, affectées à une agence. Le Kernel gère des ressources par organisation et par agence, avec affectation, réservation, maintenance et mise au rebut (<code>/api/resources</code>, <code>…/agencies/{id}/resources</code>).</p>
+
+<!-- =============================================================== 7 -->
+<h1><span class="num">7</span>Wallet et coûts d'exploitation</h1>
+
+<h2>Le wallet de l'organisation (registre interne)</h2>
+<p>Conformément à la décision du 18/12, le wallet est d'abord un <strong>registre interne</strong> : il retrace l'argent de l'organisation sans faire circuler d'argent réel.</p>
+<ul>
+  <li><strong>Un wallet par organisation</strong>, visible du seul business owner.</li>
+  <li><strong>Des mouvements</strong> : crédit ou débit, montant, date, motif, référence (une vente, une réception, une charge), agence concernée.</li>
+  <li><strong>Un solde</strong> toujours égal à la somme des mouvements ; un débit qui le rendrait négatif est refusé (R5).</li>
+  <li><strong>Pas de modification</strong> : une erreur se corrige par un mouvement inverse, tracé (R3). Un mouvement envoyé deux fois n'est compté qu'une fois (R2).</li>
+  <li><strong>Une vue par agence</strong> : le business owner filtre les mouvements par agence pour voir ce que chacune rapporte et coûte.</li>
+</ul>
+<p>Plus tard, le wallet pourra s'appuyer sur celui du Kernel, qui gère déjà des wallets d'organisation et d'agence, la recharge par mobile money (CoolPay), les transferts, les retraits avec une étape de confirmation, et une politique de retrait par agence (<code>/api/payments/wallets</code>, <code>…/agency/{agencyId}</code>, <code>…/recharge</code>, <code>…/withdrawals</code>). Les règles de recharge et de retrait restent à définir.</p>
+
+<h2>Les coûts d'exploitation annuels</h2>
+<p>Le coût d'exploitation annuel est la somme des charges de l'exercice, regroupées par catégorie : aliments, soins, énergie, main-d'œuvre (le coût du personnel affecté), transport, autres. Il est calculé :</p>
+<ul>
+  <li><strong>par agence</strong> : les charges rattachées à l'agence ;</li>
+  <li><strong>pour l'organisation</strong> : la somme des agences, plus les charges communes (non rattachées à une agence).</li>
+</ul>
+<p>Chaque total affiche sa période et sa source. Une charge dont le montant est inconnu est signalée et n'entre pas dans le total (R6). La version légère n'inclut pas les amortissements.</p>
+
+<div class="dec"><b>La règle R4 évolue</b>Dans le MVP, R4 interdit tout montant au superviseur. La nouvelle direction prévoit que le responsable d'agence <strong>voie les coûts d'exploitation de son agence</strong>. R4 devient :<br><em>« Le responsable d'agence voit les coûts d'exploitation de son agence. Il ne voit ni ceux des autres agences, ni ceux de l'organisation, ni les prix de vente, les marges, les résultats ou le wallet. »</em><br>Le masquage des montants, qui est aujourd'hui global, devient un masquage <em>par nature de montant et par périmètre</em>. Les tests de R4 doivent être réécrits en conséquence.</div>
+
+<!-- =============================================================== 8 -->
+<h1><span class="num">8</span>Marketplace et géolocalisation</h1>
+
+<p>La marketplace est <strong>publique</strong> : elle fait partie du site, comme la page d'accueil. Toute personne qui visite FarMan peut la consulter, sans compte et sans connexion. Ce qu'elle montre est filtré et classé selon la position du visiteur.</p>
+
+<h2>Le visiteur</h2>
+<ul>
+  <li>Il ouvre la marketplace depuis la page d'accueil, sans créer de compte.</li>
+  <li>Il voit les catalogues publiés par les agences : produits disponibles (œufs, animaux vifs, porcelets…), quantité indicative, prix si le business owner choisit de l'afficher, agence, ville et distance.</li>
+  <li>Les catalogues sont <strong>filtrés et classés selon sa position</strong> : les agences les plus proches d'abord, celles qui sont hors de portée écartées. Il peut aussi filtrer par type d'activité (volaille, porcin…) et par région.</li>
+  <li>Il <strong>contacte l'agence</strong> par téléphone ou WhatsApp. Il n'y a ni commande ni paiement dans l'application pour l'instant.</li>
+  <li>Il n'a accès à aucune donnée interne : effectifs, coûts, soins, stocks réels.</li>
+</ul>
+<div class="note"><b>Un utilisateur sans compte</b>La demande initiale parlait d'un nouveau type d'utilisateur. Il s'agit d'un visiteur anonyme : pas d'inscription, pas de rôle dans une organisation. Un compte client (favoris, alertes, historique des contacts) pourra venir plus tard si le besoin apparaît.</div>
+
+<h2>La localisation sur la page d'accueil</h2>
+<div class="diagram">
+  <div class="flow">
+    <div class="step"><b>1. Bouton</b>Le visiteur clique sur <em>Me localiser</em>, à côté du bouton <em>Marketplace</em>.</div><span class="sep">▶</span>
+    <div class="step"><b>2. Autorisation</b>Le navigateur demande son accord. Rien n'est demandé sans ce clic.</div><span class="sep">▶</span>
+    <div class="step hl"><b>3. Indicateur</b>L'accueil affiche une icône de position et « Vous êtes actuellement à Yaoundé, Bastos ».</div><span class="sep">▶</span>
+    <div class="step"><b>4. Marketplace</b>Les catalogues s'affichent filtrés et classés à partir de cette position.</div>
+  </div>
+</div>
+<ul>
+  <li><strong>L'indicateur reste visible</strong> tant que la localisation est active. Un clic dessus permet de changer de lieu ou de désactiver la localisation.</li>
+  <li><strong>Sans autorisation</strong>, ou si la position est introuvable, le visiteur choisit sa région puis sa ville dans une liste. L'indicateur affiche alors ce choix, et la marketplace fonctionne de la même façon.</li>
+  <li><strong>Le nom du lieu</strong> est obtenu sans service externe : le site cherche la localité la plus proche dans un référentiel local (régions, villes et quartiers avec leurs coordonnées). La position n'est envoyée à aucun tiers.</li>
+  <li><strong>La position reste dans le navigateur</strong> le temps de la visite, ou jusqu'à ce que le visiteur la retire. Elle n'est utilisée que pour chercher les agences proches et n'est pas conservée côté serveur.</li>
+</ul>
+
+<h2>Ce que publie une agence</h2>
+<p>Le business owner décide, agence par agence, si elle apparaît sur la marketplace et ce qu'elle publie. Le catalogue public est une vue choisie du stock de sortie, jamais le stock lui-même. Chaque agence enregistre sa position (latitude, longitude, ville) à sa création, comme le prévoit le Kernel (<code>CreateAgencyRequest</code>, champ <code>isPublic</code> pour la visibilité).</p>
+
+<h2>Le classement</h2>
+<p>Les agences sont classées par distance au visiteur (à vol d'oiseau), puis par disponibilité des produits. Un rayon par défaut limite les résultats ; il s'élargit si aucune agence n'est trouvée. Le Kernel propose la même recherche par proximité (<code>/api/product-core/offerings/markets/serving</code>, et <code>…/near</code> avec latitude, longitude et rayon en mètres) : le serveur simulé en reprendra les paramètres et le format de réponse.</p>
+<div class="note"><b>Référentiel des localités</b>La liste des régions, villes et quartiers n'est pas encore arrêtée. Pour le Cameroun, les 10 régions administratives et leurs chefs-lieux sont un point de départ naturel, complétés par les quartiers des grandes villes.</div>
+
+<!-- =============================================================== 9 -->
+<h1><span class="num">9</span>Dev Starter et Kernel Yowyob</h1>
+
+<h2>Ce qu'est Dev Starter</h2>
+<p>Dev Starter (<code>devstarter.yowyob.com</code>, aussi appelé Initializr) génère des projets conformes aux standards Yowyob, déjà câblés au Kernel, avec Docker, CI et documentation. Il propose cinq modèles de projet :</p>
+<table>
+  <tr><th style="width:28%">Modèle</th><th>Contenu</th><th style="width:28%">Intérêt pour FarMan</th></tr>
+  <tr><td>Frontend Next.js</td><td>App Router, TypeScript, BFF sécurisé (la clé API reste côté serveur)</td><td>C'est le modèle de notre frontend actuel.</td></tr>
+  <tr><td>Backend Spring hexagonal</td><td>Java 21, Spring Boot, WebFlux, R2DBC ou JPA, Liquibase, OpenAPI</td><td>Pour un backend FarMan propre aux données d'élevage.</td></tr>
+  <tr><td>Module Kernel</td><td>Module hexagonal intégré au monolithe Kernel</td><td>Alternative : faire de l'élevage un module du Kernel.</td></tr>
+  <tr><td>Kernel spécialisé</td><td>Composition de cores Kernel, déploiement indépendant</td><td>Un « Kernel FarMan » sur mesure.</td></tr>
+  <tr><td>Mobile Expo</td><td>React Native, Expo Router, client Kernel typé</td><td>Une application de saisie terrain, plus tard.</td></tr>
+</table>
+<p>Il annonce 35 services Kernel activables, parmi lesquels : AUTH, ACTOR, ROLES, ADMINISTRATION, KYC, ORGANIZATION, SETTINGS, ADDRESSES, RESOURCE, FILE, NOTIFICATION, HRM, PAYROLL, COMMERCIAL, PRODUCT, INVENTORY, STORE_FRONT, MANUFACTURING, SALES, BILLING, ACCOUNTING, TREASURY, CASHIER, PAYMENT, PLAN. Un outil en ligne de commande accompagne le site : <code>yow init frontend|backend --kernel-services auth,organization,…</code>, <code>yow doctor</code>, <code>yow register-client</code>.</p>
+
+<h2>L'API du Kernel</h2>
+<p>La spécification OpenAPI du Kernel est publique (<code>kernel-core.yowyob.com/v3/api-docs</code>, « IWM Backend API », version <code>0.1.0-SNAPSHOT</code>). Elle compte <strong>1 737 chemins</strong>. Les appels s'authentifient par trois éléments :</p>
+<ul>
+  <li><code>X-Client-Id</code> et <code>X-Api-Key</code> : l'identité de l'application, gardée côté serveur, jamais dans le navigateur ;</li>
+  <li>un jeton <code>Bearer</code> JWT obtenu par <code>/api/auth/login</code> : l'identité de l'utilisateur ;</li>
+  <li>le contexte métier : <code>X-Tenant-Id</code>, <code>X-Organization-Id</code>, <code>X-Agency-Id</code>, relayés par le BFF du template.</li>
+</ul>
+
+<h2>Correspondance avec les besoins de FarMan</h2>
+<p>Pour chaque besoin, le service Kernel dont le serveur simulé doit reprendre les chemins, les formats et la logique.</p>
+<table>
+  <tr><th style="width:23%">Besoin FarMan</th><th>Endpoints Kernel observés</th><th class="c" style="width:13%">Couverture</th></tr>
+  <tr><td>Connexion, contexte, mot de passe oublié</td><td><code>/api/auth/login</code>, <code>/refresh</code>, <code>/logout</code>, <code>/sign-up</code>, <code>/select-context</code>, <code>/me/memberships</code>, <code>/forgot-password</code>, OTP, MFA</td><td class="c"><span class="pill p-ok">directe</span></td></tr>
+  <tr><td>Organisations et leur cycle</td><td><code>/api/organizations</code> (création, liste, recherche), <code>/approve</code>, <code>/reject</code>, <code>/suspend</code>, <code>/reopen</code>, <code>/close</code>, <code>/my</code></td><td class="c"><span class="pill p-ok">directe</span></td></tr>
+  <tr><td>Agences</td><td><code>…/agencies</code> (création, modification), <code>/activate</code>, <code>/suspend</code>, <code>/close</code>, adresses, horaires</td><td class="c"><span class="pill p-ok">directe</span></td></tr>
+  <tr><td>Espaces d'élevage</td><td><code>…/agencies/{id}/physical-spaces</code> (type, capacité, parent), <code>/physical-spaces/tree</code></td><td class="c"><span class="pill p-ok">directe</span></td></tr>
+  <tr><td>Responsable d'agence, personnel</td><td><code>…/operational-responsibilities</code>, <code>/delegation/manager</code>, <code>/delegation/change-requests</code>, <code>/api/employees</code>, <code>/api/v1/hrm</code></td><td class="c"><span class="pill p-mid">à adapter</span></td></tr>
+  <tr><td>Rôles et droits</td><td><code>/api/roles</code>, <code>/api/administration/roles</code>, <code>/api/permissions/solution</code></td><td class="c"><span class="pill p-mid">à adapter</span></td></tr>
+  <tr><td>Catalogue, articles, fournisseurs</td><td><code>/api/product-core/products</code>, <code>/suppliers</code>, <code>/catalogs</code>, <code>/units</code>, <code>/classification</code></td><td class="c"><span class="pill p-ok">directe</span></td></tr>
+  <tr><td>Stock, réceptions, transferts</td><td><code>/api/stock/receipts</code>, <code>/issues</code>, <code>/movements</code>, <code>/balances/agency</code>, <code>/transfers</code> (ship, receive), <code>/api/inventory</code></td><td class="c"><span class="pill p-ok">directe</span></td></tr>
+  <tr><td>Traçabilité des lots</td><td><code>/api/product-core/traceability/lots</code>, <code>/genealogy</code>, <code>/trace-forward</code>, <code>/trace-backward</code></td><td class="c"><span class="pill p-mid">à vérifier</span></td></tr>
+  <tr><td>Wallet</td><td><code>/api/payments/wallets</code>, wallets d'agence, transactions, recharge, retraits</td><td class="c"><span class="pill p-ok">directe</span></td></tr>
+  <tr><td>Ventes, clients</td><td><code>/api/sales/orders</code>, <code>/api/customers</code>, <code>/api/factures</code></td><td class="c"><span class="pill p-mid">à adapter</span></td></tr>
+  <tr><td>Marketplace, proximité</td><td><code>/catalogs/{id}/publish</code>, <code>/offerings/markets/serving</code>, <code>…/near</code>, <code>/api/pois</code></td><td class="c"><span class="pill p-mid">à vérifier</span></td></tr>
+  <tr><td>Notifications, fichiers</td><td><code>/api/notifications/inbox</code>, <code>/deliveries</code>, <code>/api/files</code></td><td class="c"><span class="pill p-ok">directe</span></td></tr>
+  <tr><td>Comptabilité, charges</td><td><code>/api/accounting</code>, <code>/api/accounting-service</code>, <code>/api/treasury</code></td><td class="c"><span class="pill p-mid">à évaluer</span></td></tr>
+  <tr><td><strong>Élevage</strong> : profils, journal, soins, plan sanitaire, effectif, cycle du lot</td><td>Aucun service équivalent</td><td class="c"><span class="pill p-no">absente</span></td></tr>
+</table>
+<div class="warn"><b>Limites de cette analyse</b>Les endpoints ont été <em>lus</em> dans la spécification publique le 18/12/2026, pas <em>essayés</em> : il faut une clé d'application pour les appeler. La version est un instantané de développement (<code>SNAPSHOT</code>) et peut changer : le serveur simulé doit noter la version de la spécification qu'il suit, et les écarts seront à revérifier au moment d'un branchement.</div>
+
+<h2>Un serveur simulé calqué sur le Kernel</h2>
+<div class="dec"><b>Pas de connexion au Kernel pour l'instant</b>FarMan reste sur des données et un serveur simulés, comme le MVP. Ce serveur doit en revanche suivre la structure, les formats et la logique du Kernel, pour qu'un branchement futur se limite à le remplacer par des appels réels, sans toucher aux écrans.</div>
+<p>Concrètement, « suivre le Kernel » veut dire :</p>
+<ol>
+  <li><strong>Même découpage</strong> : les données simulées sont rangées par service Kernel (auth, organizations, agencies, physical-spaces, stock, payments, product-core…), et chaque opération porte le chemin Kernel qui lui correspond, par exemple <code>POST /api/organizations/{id}/approve</code>.</li>
+  <li><strong>Mêmes formats</strong> : les objets échangés reprennent les schémas de la spécification OpenAPI (noms de champs, champs obligatoires, identifiants UUID, dates ISO). Par exemple, créer une organisation demande <code>businessActorId</code>, <code>code</code>, <code>longName</code>, <code>shortName</code> et <code>service</code>. Les types TypeScript peuvent être générés depuis la spécification, limités aux groupes utilisés.</li>
+  <li><strong>Même logique</strong> : mêmes statuts et mêmes transitions (une organisation en attente peut être validée ou refusée, pas fermée), mêmes actions motivées (<code>{ reason }</code>), même contexte d'appel (organisation et agence courantes, équivalents des en-têtes <code>X-Organization-Id</code> et <code>X-Agency-Id</code>), mêmes codes d'erreur.</li>
+  <li><strong>Ce que le Kernel ne couvre pas</strong> (profils d'élevage, journal, soins, effectif, cycle du lot) est simulé à part, avec les mêmes conventions, par exemple sous le préfixe <code>/farman-api</code> déjà déclaré dans <code>farman/.yowyob/project.yaml</code>. Cette partie deviendra le backend « élevage » généré avec Dev Starter.</li>
+  <li><strong>La file hors ligne et les règles R1 à R6 ne changent pas</strong> : chaque action passe toujours par <code>submit</code> puis <code>commit</code> ; seul le format de ce que reçoit le serveur simulé s'aligne sur le Kernel.</li>
+</ol>
+<p>Le jour d'un branchement, il suffira de réintégrer le client Kernel et le BFF du template (la clé d'API reste côté serveur, jamais dans le navigateur), de restreindre les chemins autorisés, puis de remplacer le serveur simulé service par service. Ce travail n'est pas au programme de la v2.</p>
+
+<h2>Pour se familiariser avec Dev Starter</h2>
+<ul>
+  <li>Parcourir les modèles et la liste des services sur <code>devstarter.yowyob.com</code>, puis générer un projet d'essai avec les services <code>auth,organization</code>.</li>
+  <li>Lancer <code>yow doctor</code> sur le dossier <code>farman/</code> pour mesurer l'écart avec le standard.</li>
+  <li>Lire la spécification OpenAPI par groupe (organizations, stock, payments) et noter les objets de réponse.</li>
+  <li>Plus tard, au moment d'un branchement : demander à l'équipe Yowyob une clé d'application de test (<code>yow register-client --dry-run</code> montre ce qui serait enregistré).</li>
+</ul>
+
+<!-- =============================================================== 10 -->
+<h1><span class="num">10</span>Impact sur l'application actuelle</h1>
+
+<table>
+  <tr><th style="width:24%">Domaine</th><th>Ce qui change</th><th style="width:14%">Ampleur</th></tr>
+  <tr><td>Serveur simulé</td><td>Rangé par service Kernel ; chemins, formats, statuts et erreurs alignés sur la spécification OpenAPI.</td><td><span class="pill p-no">forte</span></td></tr>
+  <tr><td>Vocabulaire</td><td>« Ferme » devient « organisation » dans l'interface, le code et les dictionnaires FR/EN ; nouveaux libellés agence, responsable, visiteur. Le test de parité FR/EN doit rester vert.</td><td><span class="pill p-mid">moyenne</span></td></tr>
+  <tr><td>Modèle de données</td><td>Nouvelle entité Agence entre Organisation et Espaces ; les affectations, stocks, coûts et lots se rattachent à l'agence.</td><td><span class="pill p-no">forte</span></td></tr>
+  <tr><td>Droits (R1, R4)</td><td>Périmètre calculé par agence ; R4 par nature de montant et par périmètre ; pages publiques de la marketplace sans aucun accès aux données internes.</td><td><span class="pill p-no">forte</span></td></tr>
+  <tr><td>Inscription et console</td><td>L'inscription crée une demande ; la console du super-admin passe de la création à la validation, avec les actions sur chaque ligne.</td><td><span class="pill p-mid">moyenne</span></td></tr>
+  <tr><td>Journal et indicateurs</td><td>Construits à partir du profil d'élevage au lieu d'être codés pour la volaille.</td><td><span class="pill p-no">forte</span></td></tr>
+  <tr><td>Lots</td><td>Répartition entre agences, sous-lots, naissance, scission, fusion, sorties, clôture.</td><td><span class="pill p-no">forte</span></td></tr>
+  <tr><td>Stocks</td><td>Un stock par agence et des transferts ; le CMP et les seuils sont inchangés.</td><td><span class="pill p-mid">moyenne</span></td></tr>
+  <tr><td>Nouveaux modules</td><td>Wallet, coûts annuels, demandes de personnel, marketplace publique, bouton et indicateur de localisation sur l'accueil.</td><td><span class="pill p-mid">nouveau</span></td></tr>
+  <tr><td>Hors ligne</td><td>Inchangé dans son principe : la file devient propre au couple agence et utilisateur.</td><td><span class="pill p-ok">faible</span></td></tr>
+</table>
+<p>Pour éviter de tout casser à la fois, chaque étape commence par un changement de structure <em>sans changement de comportement</em> (renommer, introduire l'agence avec une seule agence par organisation), vérifié par les tests existants, avant d'ajouter les nouveautés.</p>
+
+<!-- =============================================================== 11 -->
+<h1><span class="num">11</span>Feuille de route</h1>
+
+<p>Chaque phase ne commence que lorsque la précédente est verte : vérification de types, lint, tests et build de production. Les 17 parcours P0 et leurs tests doivent passer à chaque phase.</p>
+<table>
+  <tr><th style="width:5%">Phase</th><th style="width:24%">Contenu</th><th>Critère de fin</th></tr>
+  <tr><td>0</td><td>Exploration et décisions</td><td>Points de la partie 12 tranchés ; version de la spécification Kernel figée pour la v2 ; types générés pour les groupes utilisés.</td></tr>
+  <tr><td>1</td><td>Vocabulaire, hiérarchie, serveur aligné sur le Kernel</td><td>« Organisation » partout ; serveur simulé rangé par service Kernel, avec ses chemins et ses formats ; une agence par organisation, créée automatiquement ; aucun changement de comportement ; tous les tests verts.</td></tr>
+  <tr><td>2</td><td>Validation des organisations</td><td>L'inscription crée une demande ; le super-admin valide, refuse, suspend, réactive, ferme depuis sa liste ; il ne peut plus créer d'organisation.</td></tr>
+  <tr><td>3</td><td>Agences et personnel</td><td>Le business owner crée des agences et nomme leurs responsables ; un responsable demande du personnel et reçoit une décision ; le périmètre d'un responsable se limite à son agence.</td></tr>
+  <tr><td>4</td><td>Profils d'élevage et parcours du lot</td><td>Profils volaille (identiques au MVP) et porc ; journal et indicateurs lus depuis le profil ; arrivée, répartition entre agences, sous-lots, naissance, sorties, clôture, traçabilité de bout en bout.</td></tr>
+  <tr><td>5</td><td>Stocks par agence et transferts</td><td>Stock par agence ; transfert demandé, expédié et reçu ; écarts tracés ; consolidation au niveau de l'organisation.</td></tr>
+  <tr><td>6</td><td>Wallet et coûts annuels</td><td>Registre de l'organisation, solde jamais négatif, corrections par contre-écriture ; coût annuel par agence et par organisation ; R4 révisée et testée.</td></tr>
+  <tr><td>7</td><td>Géolocalisation et marketplace</td><td>Bouton Marketplace et bouton de localisation sur l'accueil ; indicateur « Vous êtes actuellement à … » ; repli sur un choix manuel ; marketplace publique sans compte, classée par distance ; contact de l'agence.</td></tr>
+  <tr><td>8</td><td>Branchement Kernel (hors v2)</td><td>Plus tard : client et BFF du template réintégrés ; services Kernel branchés un par un à la place du serveur simulé ; backend « élevage » généré avec Dev Starter.</td></tr>
+</table>
+<p>Toute la v2 (phases 1 à 7) se fait sur le serveur simulé, comme le MVP. La phase 8 n'est pas planifiée : elle figure ici pour montrer que l'alignement sur le Kernel la rendra possible sans refaire les écrans.</p>
+
+<!-- =============================================================== 12 -->
+<h1><span class="num">12</span>Points à trancher</h1>
+
+<table>
+  <tr><th style="width:4%">N°</th><th style="width:27%">Question</th><th>Proposition</th></tr>
+  <tr><td>1</td><td>« Supprimer » une organisation : fermeture ou effacement ?</td><td>Fermeture définitive avec motif et archivage des données (le Kernel n'offre que <code>close</code>). Effacement des données personnelles par une procédure séparée, sur demande.</td></tr>
+  <tr><td>2</td><td>Où arrive un lot acheté : à l'organisation ou directement dans une agence ?</td><td>Les deux : réception par le business owner au niveau de l'organisation avec un plan de répartition, ou réception directe par une agence pour un petit achat local.</td></tr>
+  <tr><td>3</td><td>Stock central de l'organisation ?</td><td>Un dépôt, agence sans élevage qui stocke et transfère, plutôt qu'un stock sans lieu.</td></tr>
+  <tr><td>4</td><td>Un responsable peut-il diriger plusieurs agences ? Une agence peut-elle avoir plusieurs responsables ?</td><td>Un responsable principal par agence ; une même personne peut diriger plusieurs agences.</td></tr>
+  <tr><td>5</td><td>Le responsable peut-il configurer les espaces et profils de son agence ?</td><td>Il gère les espaces de son agence ; les profils d'élevage restent au niveau de l'organisation, sous la main du business owner.</td></tr>
+  <tr><td>6</td><td>Prix affichés sur la marketplace ?</td><td>Au choix du business owner, agence par agence (affiché, « sur demande »).</td></tr>
+  <tr><td>7</td><td>Liste des types d'activité et référentiel régional</td><td>Liste par défaut modifiable (volaille de chair, pondeuse, porcin, bovin, pisciculture, mixte) ; régions et départements du Cameroun pour commencer.</td></tr>
+  <tr><td>8</td><td>Backend « élevage » : backend Spring séparé ou module Kernel ?</td><td>À décider au moment d'un branchement ; les deux sont proposés par Dev Starter. En attendant, cette partie est simulée à part, avec les conventions du Kernel.</td></tr>
+  <tr><td>9</td><td>Règles du wallet réel (recharge, retrait, frais)</td><td>Hors périmètre v2 ; à définir avant de brancher le wallet Kernel.</td></tr>
+  <tr><td>10</td><td>Conformité des organisations (documents, KYC)</td><td>Hors périmètre v2 ; mention « à venir » dans la fiche de l'organisation.</td></tr>
+  <tr><td>11</td><td>Valeurs zootechniques par défaut (durées, âges, protocoles)</td><td>À faire valider par un zootechnicien ou un vétérinaire avant de les livrer dans les profils.</td></tr>
+  <tr><td>12</td><td>Précision de l'indicateur « Vous êtes actuellement à … »</td><td>La ville partout, le quartier dans les grandes villes (Yaoundé, Douala) pour commencer.</td></tr>
+  <tr><td>13</td><td>Rayon de recherche par défaut de la marketplace</td><td>50 km, élargi automatiquement si aucune agence n'est trouvée.</td></tr>
+</table>
+
+<p style="margin-top:8mm; color: var(--muted); font-size: 8.6pt;">FarMan · document de cadrage de la v2 · projet académique de l'École Nationale Supérieure Polytechnique de Yaoundé. Sources : demandes et précisions du porteur du projet du 18/12/2026, document « FarMan v2 : prompt pour Claude Code » du 18/12/2026, état du MVP P0 (ETAT-DU-PROJET.md), site devstarter.yowyob.com et spécification OpenAPI du Kernel consultés le 18/12/2026.</p>
+
+</body>
+</html>

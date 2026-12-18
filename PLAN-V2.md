@@ -1,0 +1,338 @@
+# FarMan v2 : plan de réalisation
+
+> Ce plan traduit en étapes de travail le document de cadrage **« FarMan - Nouvelle direction du projet.pdf »** (racine du dépôt, source dans [docs/sources/nouvelle-direction/](docs/sources/nouvelle-direction/)). Il part de l'état du MVP P0 décrit dans [ETAT-DU-PROJET.md](ETAT-DU-PROJET.md).
+>
+> Établi le 18/12/2026. À tenir à jour : cocher les étapes terminées et noter dans la section « Décisions » toute décision nouvelle.
+
+---
+
+## En bref
+
+La v2 se construit en **8 phases**, de la phase 0 à la phase 7, toutes sur le **serveur simulé**. Ce serveur est réorganisé pour suivre la structure, les formats et la logique du Kernel Yowyob. Le branchement réel au Kernel n'est pas au programme.
+
+| Phase | Objet | Taille | Dépend de |
+|---|---|---|---|
+| 0 | Fondations : décisions, spécification Kernel figée, référentiels | S | — |
+| 1 | Vocabulaire « organisation », niveau agence, serveur aligné sur le Kernel, **sans changement de comportement** | L | 0 |
+| 2 | Demande et validation des organisations, console du super-admin | M | 1 |
+| 3 | Agences, responsables d'agence, personnel et demandes de personnel | M | 2 |
+| 4 | Profils d'élevage (volaille, porc) et parcours complet du lot | L | 3 |
+| 5 | Stocks par agence, dépôt et transferts inter-agences | M | 3 |
+| 6 | Wallet (registre interne) et coûts d'exploitation annuels, R4 révisée | M | 3, 5 |
+| 7 | Localisation sur l'accueil et marketplace publique | M | 3 |
+
+```
+0 ─▶ 1 ─▶ 2 ─▶ 3 ─┬─▶ 4 ─────────┐
+                  ├─▶ 5 ─▶ 6 ────┼─▶ fin de la v2
+                  └─▶ 7 ─────────┘
+```
+
+Après la phase 3, **trois chantiers peuvent avancer en parallèle** : élevage (4), stocks puis finances (5 → 6), site public et marketplace (7). Les phases 1 à 3 touchent le cœur du modèle et se font l'une après l'autre.
+
+---
+
+## Règles de travail, valables pour toutes les phases
+
+1. **D'abord restructurer, ensuite ajouter.** Une étape qui change la structure (renommage, nouveau niveau) ne change pas le comportement. Les tests existants le prouvent avant qu'on ajoute quoi que ce soit.
+2. **Toujours vert.** Une phase n'est terminée que si `npm run typecheck`, `npm run lint`, `npm test` et `npm run build` passent dans `farman/`, et si les parcours P0 fonctionnent encore.
+3. **Le serveur simulé imite le Kernel.**
+   - Mêmes chemins, mêmes noms de champs, mêmes statuts, mêmes actions motivées `{ reason }`.
+   - Le schéma Kernel de référence se lit dans [docs/kernel/openapi-2026-12-18.json](docs/kernel/openapi-2026-12-18.json).
+   - Ce que le Kernel ne couvre pas (l'élevage) suit les mêmes conventions, sous `/farman-api`.
+4. **Les règles R1 à R6 restent la base** : isolation, idempotence, faits préservés, montants, contrôle au moment de valider, N/A. Seule R4 change, en phase 6.
+5. **FR et EN en même temps.** Tout nouveau texte va dans les deux dictionnaires ; le test de parité doit rester vert.
+6. **Pas de lien vers une page qui n'existe pas.** Un bouton n'apparaît qu'une fois sa page construite.
+7. **Animations riches seulement sur le site public.** Icônes lucide, modèle Yowyob respecté.
+8. **Branches.** Une branche par phase, créée depuis `dev` (par exemple `feature/v2-phase1-organisation`), fusionnée dans `dev` à la fin de la phase.
+
+---
+
+## Décisions actées
+
+### Décisions du 18/12/2026, avec le porteur du projet
+
+| N° | Sujet | Décision |
+|---|---|---|
+| D1 | Wallet | Registre interne : solde, crédits, débits, historique. Pas d'argent réel. |
+| D2 | Marketplace | Publique, sans compte, depuis la page d'accueil. Consultation et contact seulement : ni commande ni paiement. |
+| D3 | Localisation | Bouton sur l'accueil, accord du navigateur demandé au clic. Une fois la localisation activée, l'accueil affiche « Vous êtes actuellement à … ». Sinon, choix manuel de la région puis de la ville. |
+| D4 | Second élevage | Porc naisseur-engraisseur, en plus de la volaille (chair et ponte). |
+| D5 | Saisies d'agence | Faites par le responsable d'agence seul. Le personnel est une ressource sans compte. |
+| D6 | Kernel | Pas de connexion. Serveur simulé aligné sur le Kernel. |
+| D7 | R4 | Le responsable voit les coûts d'exploitation de **son** agence. Il ne voit ni les autres agences, ni l'organisation, ni les prix de vente, les marges, les résultats ou le wallet. |
+
+### Points tranchés (partie 12 du cadrage, propositions acceptées)
+
+| N° | Sujet | Décision |
+|---|---|---|
+| D8 | Supprimer une organisation | Fermeture définitive avec motif, données archivées, pas d'effacement. Effacement des données personnelles sur demande, par une procédure séparée. |
+| D9 | Réception d'un lot | Au niveau de l'organisation avec un plan de répartition, ou directement dans une agence pour un achat local. |
+| D10 | Stock central | Un **dépôt** : une agence sans élevage qui stocke et transfère. |
+| D11 | Responsables | Un responsable principal par agence. Une même personne peut diriger plusieurs agences. |
+| D12 | Configuration | Le responsable gère les espaces de son agence. Les profils d'élevage restent à l'organisation (business owner). |
+| D13 | Prix sur la marketplace | Au choix du business owner, agence par agence : affiché ou « sur demande ». |
+| D14 | Référentiels | Types d'activité : volaille de chair, pondeuse, porcin, bovin, pisciculture, mixte, liste modifiable. Localités : régions et villes du Cameroun. |
+| D15 | Backend élevage | Choix reporté au branchement. En attendant, l'élevage est simulé à part, avec les conventions du Kernel. |
+| D16 | Wallet réel | Hors v2. |
+| D17 | Conformité, KYC | Hors v2. La fiche d'organisation affiche « à venir ». |
+| D18 | Valeurs zootechniques | À faire valider par un zootechnicien ou un vétérinaire avant de les livrer dans les profils. |
+| D19 | Indicateur de position | La ville partout ; le quartier à Yaoundé et à Douala. |
+| D20 | Rayon de la marketplace | 50 km, élargi automatiquement si aucune agence n'est trouvée. |
+
+---
+
+## Phase 0 : fondations
+
+**But** : figer ce sur quoi tout le reste s'appuie.
+
+- [ ] **0.1 Spécification Kernel de référence.** La spécification du 18/12/2026 est copiée dans [docs/kernel/](docs/kernel/). Écrire un script `farman/scripts/kernel-types.mjs` qui :
+  - extrait de la spécification les seuls groupes utilisés (auth, organizations, agencies, stock, payments, product-core, resources) ;
+  - génère leurs types TypeScript dans `src/lib/kernel/types.gen.ts`, par exemple avec `openapi-typescript` en dépendance de développement.
+- [ ] **0.2 Table de correspondance.** Écrire `src/lib/kernel/routes.ts` : pour chaque commande FarMan, l'opération Kernel équivalente (méthode, chemin, schéma du corps), ou `/farman-api/...` pour ce qui relève de l'élevage. C'est le contrat que la phase 1 implémente.
+- [ ] **0.3 Référentiel des localités.** Écrire `src/lib/geo/localities.ts` : les 10 régions du Cameroun, leurs villes principales et les quartiers de Yaoundé et de Douala, chacun avec ses coordonnées. Y joindre une fonction `nearestLocality(lat, lng)` qui calcule la distance à vol d'oiseau (haversine).
+- [ ] **0.4 Référentiel des types d'activité** (D14), en données modifiables.
+- [ ] **0.5 Validation zootechnique** (D18). Envoyer à un zootechnicien les durées, âges et protocoles de la partie 5 du cadrage. Cette étape ne bloque que la fin de la phase 4.
+
+**Terminé quand** : les types générés compilent, la table de correspondance couvre toutes les commandes existantes, et `nearestLocality` est testée sur 5 points connus.
+
+---
+
+## Phase 1 : organisation, agence et serveur aligné, sans changement de comportement
+
+**But** : passer au nouveau modèle sans rien casser. À la fin de la phase, l'application fait **exactement** ce que fait le MVP, mais avec le vocabulaire et la structure de la v2.
+
+Point d'attention : le code contient environ 800 occurrences de `farm` / `Farm`. Le renommage se fait par étapes, en vérifiant les tests après chacune.
+
+- [ ] **1.1 Types du domaine** ([farman/src/lib/domain/types.ts](farman/src/lib/domain/types.ts)) :
+  - `Farm` devient `Organization` et `farmId` devient `organizationId` ;
+  - ajout d'`Agency` (code, nom, ville, latitude, longitude, `isPublic`, `agencyType` : `site` ou `depot`, `isHeadquarter`, statut) ;
+  - les lignes et les enclos deviennent des `PhysicalSpace` en arbre (`parentSpaceId`, `spaceType`, `capacity`), comme les espaces physiques du Kernel ;
+  - les rôles : `owner` devient `business_owner`, `supervisor` devient `agency_manager`.
+- [ ] **1.2 Données de démo** ([seed.ts](farman/src/lib/mock/seed.ts)) : chaque organisation reçoit une agence « Siège » (`isHeadquarter`), qui porte les espaces, les lots et les stocks existants. Passer `DB_VERSION` de 3 à 4 dans [db.ts](farman/src/lib/mock/db.ts) : les données locales du MVP sont régénérées.
+- [ ] **1.3 Serveur simulé par service Kernel.** Découper [server.ts](farman/src/lib/mock/server.ts) (887 lignes) en :
+  - `src/lib/mock/kernel/` : auth, organizations, agencies, physical-spaces, stock, product-core ;
+  - `src/lib/mock/farman/` : journal, santé, lots, pertes.
+
+  Le point d'entrée `commit()` reste unique, avec la même chaîne : dédoublonnage (R2), autorisation (R1), revérification (R5), alertes. Chaque commande est envoyée sous la forme d'une requête Kernel (`méthode`, `chemin`, corps conforme au schéma) avec le contexte `X-Organization-Id` / `X-Agency-Id`. L'`operationId` est transmis comme `Idempotency-Key`, l'en-tête que le Kernel utilise déjà sur ses transferts de stock.
+- [ ] **1.4 File hors ligne** ([queue.ts](farman/src/lib/sync/queue.ts)) : la partition `farmId:userId` devient `organizationId:agencyId:userId`. Prévoir la reprise : au premier lancement de la v2, une file non vide de l'ancien format est d'abord envoyée, et effacée seulement si l'envoi réussit.
+- [ ] **1.5 Session** ([session.tsx](farman/src/lib/session.tsx)) : le contexte devient `{ organizationId, agencyId }`. La sélection se fait en deux temps : organisation, puis agence, comme `/api/auth/select-context`.
+- [ ] **1.6 Écrans et adresses** :
+  - `/superviseur/*` devient `/agence/*` ;
+  - `/admin/fermes/*` devient `/admin/organisations/*` ;
+  - `(auth)/ferme` devient `(auth)/organisation` ;
+  - `/proprietaire/*` est conservé.
+
+  Ajouter des redirections dans `next.config.ts` depuis les anciennes adresses.
+- [ ] **1.7 Textes** : « ferme » devient « organisation », « superviseur » devient « responsable d'agence », « enclos » devient « espace » là où le terme est générique, dans les dictionnaires FR et EN.
+- [ ] **1.8 Tests** : adapter les tests existants au nouveau vocabulaire, **sans en changer les attentes**. Ajouter un test qui échoue si le mot « ferme » réapparaît dans les dictionnaires (hors exceptions listées).
+
+**Terminé quand** : tous les tests existants passent avec les mêmes attentes, les 7 parcours de bout en bout de l'état du projet fonctionnent à l'identique, et chaque commande a son équivalent Kernel dans `routes.ts`.
+
+---
+
+## Phase 2 : demande et validation des organisations
+
+**But** : le super-admin ne crée plus d'organisation. Il valide les demandes et gère le cycle de vie.
+
+- [ ] **2.1 Inscription.** `auth.register` crée une organisation au statut `pending`, avec les champs de `CreateOrganizationRequest` (`code`, `longName`, `shortName`, `service`, `businessActorId`) et le type d'activité. Le business owner voit un écran « demande en attente », sur le modèle de `/acces-suspendu`.
+- [ ] **2.2 Cycle de vie.** Commandes `organization.approve`, `organization.reject`, `organization.suspend`, `organization.reopen` et `organization.close`, sur les chemins Kernel `/api/organizations/{id}/approve` et suivants, avec un corps `{ reason }`. Le motif est obligatoire pour toutes sauf `approve`.
+  - Transitions permises : `pending` vers `active` ou `rejected` ; `active` vers `suspended` ; `suspended` vers `active` ou `closed` ; `rejected` vers `pending` (nouvelle soumission) ou `closed`.
+  - Toute autre transition est refusée au moment de valider (R5).
+- [ ] **2.3 Nouvelle soumission.** Après un refus, le business owner corrige sa demande et la soumet à nouveau. L'historique garde chaque décision et son motif.
+- [ ] **2.4 Console du super-admin** (`/admin/organisations`) :
+  - boutons d'action sur chaque ligne : Valider, Refuser, Suspendre, Réactiver, Supprimer (fermeture, D8), Voir ;
+  - une action impossible dans l'état courant reste visible, désactivée, avec sa raison ;
+  - filtres par statut (en attente en premier), recherche, tri, pagination ;
+  - « Supprimer » demande une confirmation renforcée : saisie du nom de l'organisation et motif.
+- [ ] **2.5 Retrait de la création par le super-admin** : supprimer la page `/admin/fermes/nouvelle` et la commande `farm.provision`.
+- [ ] **2.6 Fiche d'organisation** : métadonnées, agences, historique des décisions, mention « conformité : à venir » (D17). Jamais de données d'élevage.
+- [ ] **2.7 Notifications** : le business owner est prévenu de chaque décision, motif compris.
+
+**Tests** : la matrice complète des transitions (permises et refusées) ; le motif obligatoire ; une décision envoyée deux fois n'est appliquée qu'une fois ; les membres d'une organisation suspendue ou fermée perdent l'accès ; le super-admin ne reçoit aucune donnée d'élevage.
+
+**Terminé quand** : une organisation va de la demande à la validation, puis à la suspension, à la réactivation et à la fermeture, entièrement depuis la console, et le super-admin n'a plus aucun moyen de créer une organisation.
+
+---
+
+## Phase 3 : agences, responsables et personnel
+
+**But** : une organisation gère plusieurs sites, chacun avec son responsable et son personnel.
+
+- [ ] **3.1 Gestion des agences** (business owner, nouvelle page `/proprietaire/agences`) : créer, modifier, suspendre, réactiver, fermer. Une agence a un code, un nom, une ville, une position sur une carte ou saisie à la main, un téléphone, un WhatsApp, un type (`site` ou `depot`) et une visibilité publique.
+- [ ] **3.2 Responsable d'agence** : le business owner nomme un responsable par agence (D11), sur le modèle des `operational-responsibilities` du Kernel. L'invitation existante est réutilisée, avec l'agence au lieu de la liste d'enclos.
+- [ ] **3.3 Périmètre (R1)** : le périmètre du responsable devient « toutes les agences qu'il dirige ». `scopePenIds` est remplacé par `scopeAgencyIds` ; `useFarmData` devient `useScopedData` ([scope.ts](farman/src/lib/services/scope.ts)).
+- [ ] **3.4 Espaces d'agence** : le responsable gère l'arbre des espaces de son agence (D12). Les écrans actuels Lignes et Enclos deviennent un éditeur d'arbre.
+- [ ] **3.5 Personnel** : une `StaffMember` comprend le nom, la fonction, le coût mensuel, l'agence d'affectation, la date de début et la date de fin. Elle n'a pas de compte (D5). Le business owner tient la liste et fait les affectations.
+- [ ] **3.6 Demandes de personnel** : le responsable demande du personnel (nombre, fonction, période, motif). Le business owner accepte, en choisissant les personnes affectées, ou refuse, avec un motif obligatoire. La forme suit celle du Kernel : une demande, puis une décision.
+- [ ] **3.7 Tableau de bord du business owner** : une vue consolidée et un filtre par agence.
+
+**Tests** :
+- un responsable de l'agence A ne lit ni n'écrit rien dans l'agence B, même par une commande forgée ;
+- un responsable de deux agences voit les deux ;
+- une affectation de personnel envoyée deux fois n'est appliquée qu'une fois ;
+- une demande de personnel refusée sans motif est rejetée.
+
+**Terminé quand** : un business owner crée deux agences, nomme leurs responsables, reçoit une demande de personnel et la traite, et chaque responsable ne voit que son agence.
+
+---
+
+## Phase 4 : profils d'élevage et parcours complet du lot
+
+**But** : passer d'une application avicole à une plateforme générique, et suivre un groupe d'animaux de son arrivée à sa sortie. C'est la phase la plus lourde ; elle se découpe en trois sous-phases.
+
+### 4a. Profils d'élevage
+
+- [ ] **4a.1 Modèle** (`src/lib/domain/profiles.ts`) : un `BreedingProfile` versionné contient l'espèce, le mode de production, l'unité de comptage, le mode de suivi (collectif, individuel, mixte), les stades, les mesures du journal, les événements actifs, les produits de sortie, les indicateurs, le protocole sanitaire, le vocabulaire FR et EN, et le préfixe des codes de lot.
+- [ ] **4a.2 Trois profils livrés** :
+  - volaille de chair et poule pondeuse, qui reprennent exactement le comportement du MVP ;
+  - porc naisseur-engraisseur, dont les valeurs sont validées en 0.5.
+- [ ] **4a.3 Journal piloté par le profil** : l'écran du journal et les contrôles de `recordJournal` se construisent à partir des mesures du profil, à la place des six blocs codés en dur (`feed`, `water`, `eggs`, `mortality`, `weighing`, `observation`).
+- [ ] **4a.4 Indicateurs** : [metrics.ts](farman/src/lib/domain/metrics.ts) devient un registre de formules, chacune avec sa formule, sa source, son unité et ses profils. R6 (N/A) s'applique à tous.
+- [ ] **4a.5 Vocation** : `Vocation` est remplacée par `profileId` sur les lots, les espaces, les races et les catégories.
+- [ ] **4a.6 Écran de profil** : le business owner consulte les profils et les adapte (ajouter une mesure, renommer un terme, modifier un protocole). Il ne peut pas supprimer ce que des lots ont déjà utilisé : la modification crée une nouvelle version.
+
+**Test clé** : un test « de référence » rejoue les données de démo avec les profils volaille et vérifie que le journal, les alertes et les indicateurs donnent **les mêmes résultats** que le MVP.
+
+### 4b. Parcours du lot
+
+- [ ] **4b.1 Entrée** : par achat (réception) ou par naissance interne. Le lot garde son origine.
+- [ ] **4b.2 Répartition entre agences** (D9) : le business owner reçoit un lot au niveau de l'organisation et prépare un plan de répartition. Chaque responsable confirme sa part et l'installe dans ses espaces, avec un contrôle de capacité au moment de valider (R5). Chaque part devient un **sous-lot** lié à son lot d'origine. La réception directe dans une agence reste possible.
+- [ ] **4b.3 Mouvements** : transfert d'espace ou d'agence, scission, fusion, reclassement, chacun tracé comme un événement.
+- [ ] **4b.4 Naissances (porc)** : une mise bas crée un lot de porcelets lié à la truie. Le sevrage peut regrouper plusieurs portées en une bande.
+- [ ] **4b.5 Suivi individuel** : un `Animal` a un numéro de boucle et appartient à un lot. Il sert aux reproducteurs (profils en suivi individuel ou mixte).
+- [ ] **4b.6 Sorties** : vente, abattage, réforme, mort, vol, perte. Une sortie de vente rejoint le stock de sortie ou la vente.
+- [ ] **4b.7 Clôture** : effectif nul, bilan figé, vide sanitaire de l'espace.
+- [ ] **4b.8 Effectif calculé** : l'effectif est la somme des événements (initial + naissances + entrées − sorties − morts − pertes − ventes), et non plus une valeur stockée. Chaque terme est consultable.
+- [ ] **4b.9 Traçabilité** : remonter d'un sous-lot jusqu'à la réception, ou descendre d'une réception jusqu'à toutes ses parts et leurs ventes, sur le modèle `lots` / `genealogy` / `trace-forward` / `trace-backward` du Kernel. La filiation existante (SU-06) en est le point de départ.
+
+### 4c. Santé
+
+- [ ] **4c.1 Protocole par profil** : un acte, un produit, et un âge ou un délai après un événement (par exemple « fer au porcelet, 3 jours après la naissance »).
+- [ ] **4c.2 Échéances calculées** à partir du protocole, de l'âge et des événements du lot. Une échéance dépassée devient une alerte, comme dans le MVP.
+- [ ] **4c.3 Fiche santé du lot** : soins reçus et soins à recevoir, et la même fiche par animal en suivi individuel.
+
+**Tests** :
+- **invariant d'effectif** : l'effectif n'est jamais négatif ; la somme des sous-lots plus les sorties égale toujours le lot d'origine, même avec des transferts croisés ;
+- la traçabilité dans les deux sens ;
+- le calcul des échéances pour le porc ;
+- le test de référence volaille de 4a.
+
+**Terminé quand** : on suit, dans l'application, un lot de porcelets de la mise bas à la vente en engraissement, et un lot de poussins réparti sur deux agences jusqu'à la vente, avec à tout moment l'effectif, les soins reçus et les soins dus.
+
+---
+
+## Phase 5 : stocks par agence et transferts
+
+**But** : chaque agence a son stock, et les agences s'échangent des articles.
+
+- [ ] **5.1 Stock par agence** : soldes, lots de stock, mouvements et stock de sortie sont rattachés à une agence. Le CMP est calculé par agence. Les seuils d'alerte sont définis par agence.
+- [ ] **5.2 Dépôt** (D10) : une agence de type `depot` n'a ni espaces ni lots ; elle reçoit et transfère.
+- [ ] **5.3 Transferts** : chemins Kernel `/api/stock/transfers`, puis `/ship`, `/receive`, `/cancel` et `/amend`.
+  - Demande (agence source, agence cible, article, quantité, référence).
+  - Expédition : sortie au CMP de la source, quantité « en transit ».
+  - Réception : l'écart éventuel est enregistré comme une perte motivée ; le CMP de la destination est recalculé.
+- [ ] **5.4 Droits** : le responsable de la destination demande ; le responsable de la source expédie ; le business owner voit et fait tout.
+- [ ] **5.5 Vue consolidée** de l'organisation : stock total, transferts en cours, valeur pour le business owner.
+
+**Tests** :
+- une expédition envoyée deux fois ne sort qu'une fois du stock (R2) ;
+- le stock source est revérifié au moment d'expédier (R5) ;
+- le CMP de la destination est correct après la réception ;
+- un écart à la réception produit une perte ;
+- l'annulation n'est possible qu'avant l'expédition.
+
+**Terminé quand** : un dépôt approvisionne deux agences, avec un écart à la réception, et les CMP comme la vue consolidée sont justes.
+
+---
+
+## Phase 6 : wallet et coûts d'exploitation
+
+**But** : le business owner pilote l'argent de l'organisation, et chacun voit les coûts qui le concernent.
+
+- [ ] **6.1 Wallet** (D1), page `/proprietaire/wallet`. Les mouvements comprennent :
+  - des crédits automatiques à chaque vente et des débits automatiques à chaque réception payée ;
+  - des mouvements manuels motivés.
+
+  Pour chaque mouvement : montant, date, motif, référence et agence. Le solde se calcule à partir des mouvements ; un débit qui le rendrait négatif est refusé (R5). Une correction se fait par contre-écriture (R3). Un filtre par agence est disponible. Les formes suivent `/api/payments/wallets` du Kernel.
+- [ ] **6.2 Charges** : saisie des charges qui ne viennent pas du stock (énergie, transport, autres), rattachées à une agence ou communes à l'organisation.
+- [ ] **6.3 Coût d'exploitation annuel**, par catégorie (aliments, soins, énergie, main-d'œuvre, transport, autres) :
+  - les consommations de stock sont valorisées au CMP ;
+  - le personnel est compté au coût de ses affectations (phase 3) ;
+  - les charges saisies s'ajoutent.
+
+  Le calcul se fait par agence et pour l'organisation (somme des agences plus les charges communes). L'exercice est l'année civile par défaut. Un montant inconnu est signalé et exclu du total (R6). Pas d'amortissements.
+- [ ] **6.4 R4 révisée** (D7) : [scope.ts](farman/src/lib/services/scope.ts) masque aujourd'hui tous les montants (`MONEY_KEYS`). Le masquage devient **par nature de montant et par périmètre** : coûts d'exploitation de ses agences visibles ; prix de vente, marges, résultats, wallet et coûts des autres agences masqués. Le filtrage se fait côté serveur simulé, `stripAmounts` restant une seconde barrière.
+
+**Tests** :
+- solde jamais négatif ;
+- contre-écriture ;
+- double envoi ignoré ;
+- coût annuel juste sur un jeu de données connu ;
+- **réécriture des tests R4** : un responsable voit le coût de son agence, et ne reçoit à aucune profondeur un prix de vente, une marge, un mouvement du wallet ou le coût d'une autre agence.
+
+**Terminé quand** : le business owner lit le coût annuel de chaque agence et de l'organisation, et suit le wallet ; un responsable ne voit que le coût de son agence.
+
+---
+
+## Phase 7 : localisation et marketplace publique
+
+**But** : tout visiteur trouve les produits des agences proches de lui, sans compte.
+
+- [ ] **7.1 Publication** (business owner, par agence) : rendre l'agence visible ou non (`isPublic`) ; choisir les produits publiés à partir du stock de sortie ; afficher le prix ou « sur demande » (D13). Le catalogue public est une vue choisie, jamais le stock lui-même. Les formes suivent `/api/product-core/catalogs` et `/publish` du Kernel.
+- [ ] **7.2 Localisation du visiteur** : un hook `useVisitorLocation` gère :
+  - l'accord du navigateur, demandé au clic ;
+  - la conservation dans le navigateur ;
+  - la désactivation ;
+  - le choix manuel de la région puis de la ville.
+
+  Le nom du lieu vient de `nearestLocality` (0.3) : aucun service extérieur.
+- [ ] **7.3 Page d'accueil** ([farman/app/(public)/page.tsx](farman/app/(public)/page.tsx)) :
+  - un bouton *Marketplace* et un bouton *Me localiser* ;
+  - une fois la localisation activée, un indicateur avec une icône : « Vous êtes actuellement à Yaoundé, Bastos » (D19) ;
+  - un clic sur l'indicateur pour changer de lieu ou désactiver.
+- [ ] **7.4 Page `/marketplace`** (site public, sans compte) :
+  - catalogues des agences publiques, classés par distance puis par disponibilité, dans un rayon de 50 km élargi si rien n'est trouvé (D20) ;
+  - filtres par type d'activité et par région ;
+  - fiche d'agence avec boutons *Appeler* et *WhatsApp* ;
+  - la recherche reprend les paramètres Kernel (`latitude`, `longitude`, `radiusMeters`).
+- [ ] **7.5 Étanchéité** : la réponse publique ne contient que les champs publiés.
+
+**Tests** :
+- la réponse publique ne contient aucun champ interne (effectif, coût, CMP, soin, stock réel), à aucune profondeur ;
+- le classement par distance et l'élargissement du rayon ;
+- `nearestLocality` ;
+- une agence non publique n'apparaît jamais.
+
+**Terminé quand** : un visiteur non connecté, localisé à Yaoundé, voit les agences publiques proches classées par distance, et contacte l'une d'elles. Sans localisation, le même parcours fonctionne après le choix d'une ville.
+
+---
+
+## Fin de la v2
+
+- [ ] Mettre à jour [ETAT-DU-PROJET.md](ETAT-DU-PROJET.md) et le guide d'utilisation. Le guide est à régénérer, car sa source est perdue ; corriger au passage son §4.5 sur les conflits.
+- [ ] Corriger le README de `dev` : il mélange deux versions et cite encore `farman-web`.
+- [ ] Rédiger un `CHANGELOG.md` résumant la v2 phase par phase.
+- [ ] Fusionner `dev` dans `main`.
+
+## Plus tard (hors v2)
+
+- **Branchement au Kernel**, service par service :
+  - réintégrer le client et le BFF du modèle Yowyob ; la clé d'API reste côté serveur ;
+  - restreindre les chemins autorisés ;
+  - remplacer le serveur simulé service par service.
+- **Backend élevage** généré avec Dev Starter (D15).
+- **Wallet réel** (D16), **KYC** (D17), compte client sur la marketplace, commandes.
+
+---
+
+## Risques et parades
+
+| Risque | Parade |
+|---|---|
+| Le renommage de `farm` (environ 800 occurrences) casse des parcours sans qu'on le voie. | Phase 1 en petites étapes, tests après chacune, aucune attente de test modifiée. |
+| L'abstraction des profils dégrade la volaille. | Test de référence (4a) qui compare les résultats au MVP. |
+| La spécification Kernel (`SNAPSHOT`) change avant un branchement. | Version figée dans `docs/kernel/` ; types générés ; écarts relevés au branchement. |
+| Le Kernel n'offre `Idempotency-Key` que sur 9 opérations (transferts de stock, livraisons). | Le serveur simulé l'applique partout (R2). À signaler à l'équipe Yowyob avant un branchement : sans cet en-tête, la file hors ligne pourrait créer des doublons. |
+| Les données locales du MVP sont perdues au passage à la v2. | Envoyer la file en attente avant de passer à la nouvelle version (1.4). Les données serveur sont simulées et régénérées. |
+| Les valeurs zootechniques sont fausses. | Validation par un spécialiste (0.5) avant la fin de la phase 4. |
+| Phases 4 à 7 menées en parallèle par plusieurs personnes : conflits dans `types.ts` et dans le serveur. | Le découpage du serveur par service (1.3) réduit les zones communes. Fusionner souvent dans `dev`. |
