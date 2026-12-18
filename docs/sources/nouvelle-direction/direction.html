@@ -116,7 +116,7 @@
     <li>9. Dev Starter et Kernel Yowyob <span>· ce qui existe et comment le simuler fidèlement</span></li>
     <li>10. Impact sur l'application actuelle</li>
     <li>11. Feuille de route</li>
-    <li>12. Points à trancher</li>
+    <li>12. Décisions <span>· points validés le 18/12/2026</span></li>
   </ol>
 </nav>
 
@@ -252,7 +252,7 @@
 </table>
 <p>La liste propose aussi des filtres par statut (en attente en premier), la recherche, le tri et la pagination, déjà en partie présents dans la console du MVP.</p>
 <p>Le serveur simulé reprend ces actions telles que le Kernel les définit : même nom, même corps de requête (<code>{ reason }</code>), mêmes statuts et mêmes transitions permises.</p>
-<div class="dec"><b>« Supprimer » : une fermeture, pas un effacement</b>Le Kernel n'expose pas d'effacement d'organisation, seulement une fermeture motivée (<code>close</code>). C'est aussi plus sûr : une organisation porte des faits (ventes, mouvements de stock, mouvements du wallet) qu'on ne doit pas effacer (R3). Proposition : le bouton s'appelle <em>Supprimer</em> dans l'interface, demande une confirmation renforcée et un motif, et ferme l'organisation. Un effacement réel des données personnelles, sur demande, relèverait d'une procédure à part. <em>À confirmer, partie 12.</em></div>
+<div class="dec"><b>« Supprimer » : une fermeture, pas un effacement</b>Le Kernel n'expose pas d'effacement d'organisation, seulement une fermeture motivée (<code>close</code>). C'est aussi plus sûr : une organisation porte des faits (ventes, mouvements de stock, mouvements du wallet) qu'on ne doit pas effacer (R3). Décision : le bouton s'appelle <em>Supprimer</em> dans l'interface, demande une confirmation renforcée et un motif, et ferme l'organisation. Un effacement réel des données personnelles, sur demande, relève d'une procédure à part. <em>Voir la partie 12.</em></div>
 
 <!-- =============================================================== 4 -->
 <h1><span class="num">4</span>Une plateforme générique</h1>
@@ -394,7 +394,7 @@
 <p>Ce cycle est celui du Kernel, que le serveur simulé reprendra : <code>POST /api/stock/transfers</code> (demande avec agence source et agence cible), puis <code>/ship</code>, <code>/receive</code>, <code>/cancel</code>, <code>/amend</code>. Il propose aussi les soldes et mouvements par agence (<code>/api/stock/balances/agency</code>, <code>/api/stock/movements/agency</code>) et un inventaire consolidé par organisation et par agence (<code>generalized-inventory</code>).</p>
 
 <h2>Un stock central ?</h2>
-<p>Certaines organisations achètent en gros pour toutes leurs agences. Deux options : un <strong>dépôt</strong>, agence sans élevage qui ne fait que stocker et transférer ; ou un stock « organisation » sans lieu. La première option est plus simple et plus fidèle au terrain : un stock est toujours quelque part. Le Kernel connaît d'ailleurs des entrepôts (<code>/api/warehouses</code>). <em>À trancher, partie 12.</em></p>
+<p>Certaines organisations achètent en gros pour toutes leurs agences. Deux options étaient possibles : un <strong>dépôt</strong>, agence sans élevage qui ne fait que stocker et transférer ; ou un stock « organisation » sans lieu. La première est retenue : elle est plus simple et plus fidèle au terrain, car un stock est toujours quelque part. Le Kernel connaît d'ailleurs des entrepôts (<code>/api/warehouses</code>). <em>Voir la partie 12.</em></p>
 
 <h2>Les ressources</h2>
 <p>Le matériel (abreuvoirs, couveuses, véhicules) et le personnel sont des ressources de l'organisation, affectées à une agence. Le Kernel gère des ressources par organisation et par agence, avec affectation, réservation, maintenance et mise au rebut (<code>/api/resources</code>, <code>…/agencies/{id}/resources</code>).</p>
@@ -458,8 +458,8 @@
 <p>Le business owner décide, agence par agence, si elle apparaît sur la marketplace et ce qu'elle publie. Le catalogue public est une vue choisie du stock de sortie, jamais le stock lui-même. Chaque agence enregistre sa position (latitude, longitude, ville) à sa création, comme le prévoit le Kernel (<code>CreateAgencyRequest</code>, champ <code>isPublic</code> pour la visibilité).</p>
 
 <h2>Le classement</h2>
-<p>Les agences sont classées par distance au visiteur (à vol d'oiseau), puis par disponibilité des produits. Un rayon par défaut limite les résultats ; il s'élargit si aucune agence n'est trouvée. Le Kernel propose la même recherche par proximité (<code>/api/product-core/offerings/markets/serving</code>, et <code>…/near</code> avec latitude, longitude et rayon en mètres) : le serveur simulé en reprendra les paramètres et le format de réponse.</p>
-<div class="note"><b>Référentiel des localités</b>La liste des régions, villes et quartiers n'est pas encore arrêtée. Pour le Cameroun, les 10 régions administratives et leurs chefs-lieux sont un point de départ naturel, complétés par les quartiers des grandes villes.</div>
+<p>Les agences sont classées par distance au visiteur (à vol d'oiseau), puis par disponibilité des produits. Un rayon de 50 km limite les résultats ; il s'élargit automatiquement si aucune agence n'est trouvée. Le Kernel propose la même recherche par proximité (<code>/api/product-core/offerings/markets/serving</code>, et <code>…/near</code> avec latitude, longitude et rayon en mètres) : le serveur simulé en reprendra les paramètres et le format de réponse.</p>
+<div class="note"><b>Référentiel des localités</b>Il couvre les 10 régions du Cameroun et leurs villes, ainsi que les quartiers de Yaoundé et de Douala. L'indicateur affiche la ville partout, et le quartier dans ces deux villes (partie 12).</div>
 
 <!-- =============================================================== 9 -->
 <h1><span class="num">9</span>Dev Starter et Kernel Yowyob</h1>
@@ -550,7 +550,7 @@
 <p>Chaque phase ne commence que lorsque la précédente est verte : vérification de types, lint, tests et build de production. Les 17 parcours P0 et leurs tests doivent passer à chaque phase.</p>
 <table>
   <tr><th style="width:5%">Phase</th><th style="width:24%">Contenu</th><th>Critère de fin</th></tr>
-  <tr><td>0</td><td>Exploration et décisions</td><td>Points de la partie 12 tranchés ; version de la spécification Kernel figée pour la v2 ; types générés pour les groupes utilisés.</td></tr>
+  <tr><td>0</td><td>Exploration et décisions</td><td>Décisions de la partie 12 consignées ; version de la spécification Kernel figée pour la v2 ; types générés pour les groupes utilisés.</td></tr>
   <tr><td>1</td><td>Vocabulaire, hiérarchie, serveur aligné sur le Kernel</td><td>« Organisation » partout ; serveur simulé rangé par service Kernel, avec ses chemins et ses formats ; une agence par organisation, créée automatiquement ; aucun changement de comportement ; tous les tests verts.</td></tr>
   <tr><td>2</td><td>Validation des organisations</td><td>L'inscription crée une demande ; le super-admin valide, refuse, suspend, réactive, ferme depuis sa liste ; il ne peut plus créer d'organisation.</td></tr>
   <tr><td>3</td><td>Agences et personnel</td><td>Le business owner crée des agences et nomme leurs responsables ; un responsable demande du personnel et reçoit une décision ; le périmètre d'un responsable se limite à son agence.</td></tr>
@@ -563,23 +563,24 @@
 <p>Toute la v2 (phases 1 à 7) se fait sur le serveur simulé, comme le MVP. La phase 8 n'est pas planifiée : elle figure ici pour montrer que l'alignement sur le Kernel la rendra possible sans refaire les écrans.</p>
 
 <!-- =============================================================== 12 -->
-<h1><span class="num">12</span>Points à trancher</h1>
+<h1><span class="num">12</span>Décisions</h1>
 
+<p>Ces points ont été soumis au porteur du projet, qui a validé les propositions le 18/12/2026. Ils complètent les décisions de la partie 1 et sont repris, numérotés D8 à D20, dans le plan de réalisation (<code>PLAN-V2.md</code>).</p>
 <table>
-  <tr><th style="width:4%">N°</th><th style="width:27%">Question</th><th>Proposition</th></tr>
-  <tr><td>1</td><td>« Supprimer » une organisation : fermeture ou effacement ?</td><td>Fermeture définitive avec motif et archivage des données (le Kernel n'offre que <code>close</code>). Effacement des données personnelles par une procédure séparée, sur demande.</td></tr>
-  <tr><td>2</td><td>Où arrive un lot acheté : à l'organisation ou directement dans une agence ?</td><td>Les deux : réception par le business owner au niveau de l'organisation avec un plan de répartition, ou réception directe par une agence pour un petit achat local.</td></tr>
-  <tr><td>3</td><td>Stock central de l'organisation ?</td><td>Un dépôt, agence sans élevage qui stocke et transfère, plutôt qu'un stock sans lieu.</td></tr>
-  <tr><td>4</td><td>Un responsable peut-il diriger plusieurs agences ? Une agence peut-elle avoir plusieurs responsables ?</td><td>Un responsable principal par agence ; une même personne peut diriger plusieurs agences.</td></tr>
-  <tr><td>5</td><td>Le responsable peut-il configurer les espaces et profils de son agence ?</td><td>Il gère les espaces de son agence ; les profils d'élevage restent au niveau de l'organisation, sous la main du business owner.</td></tr>
-  <tr><td>6</td><td>Prix affichés sur la marketplace ?</td><td>Au choix du business owner, agence par agence (affiché, « sur demande »).</td></tr>
-  <tr><td>7</td><td>Liste des types d'activité et référentiel régional</td><td>Liste par défaut modifiable (volaille de chair, pondeuse, porcin, bovin, pisciculture, mixte) ; régions et départements du Cameroun pour commencer.</td></tr>
-  <tr><td>8</td><td>Backend « élevage » : backend Spring séparé ou module Kernel ?</td><td>À décider au moment d'un branchement ; les deux sont proposés par Dev Starter. En attendant, cette partie est simulée à part, avec les conventions du Kernel.</td></tr>
-  <tr><td>9</td><td>Règles du wallet réel (recharge, retrait, frais)</td><td>Hors périmètre v2 ; à définir avant de brancher le wallet Kernel.</td></tr>
+  <tr><th style="width:4%">N°</th><th style="width:27%">Sujet</th><th>Décision</th></tr>
+  <tr><td>1</td><td>Supprimer une organisation</td><td>Fermeture définitive avec motif et archivage des données (le Kernel n'offre que <code>close</code>). L'effacement des données personnelles se fait sur demande, par une procédure séparée.</td></tr>
+  <tr><td>2</td><td>Arrivée d'un lot acheté</td><td>Les deux voies existent : réception par le business owner au niveau de l'organisation avec un plan de répartition, ou réception directe par une agence pour un petit achat local.</td></tr>
+  <tr><td>3</td><td>Stock central de l'organisation</td><td>Un dépôt : une agence sans élevage qui stocke et transfère, plutôt qu'un stock sans lieu.</td></tr>
+  <tr><td>4</td><td>Responsables d'agence</td><td>Un responsable principal par agence ; une même personne peut diriger plusieurs agences.</td></tr>
+  <tr><td>5</td><td>Configuration d'une agence</td><td>Le responsable gère les espaces de son agence ; les profils d'élevage restent au niveau de l'organisation, sous la main du business owner.</td></tr>
+  <tr><td>6</td><td>Prix sur la marketplace</td><td>Au choix du business owner, agence par agence : prix affiché ou « sur demande ».</td></tr>
+  <tr><td>7</td><td>Types d'activité et localités</td><td>Liste par défaut modifiable (volaille de chair, pondeuse, porcin, bovin, pisciculture, mixte). Localités : les régions et villes du Cameroun, avec les quartiers de Yaoundé et de Douala.</td></tr>
+  <tr><td>8</td><td>Backend « élevage »</td><td>Choix entre backend Spring séparé et module Kernel reporté au moment d'un branchement ; les deux sont proposés par Dev Starter. En attendant, cette partie est simulée à part, avec les conventions du Kernel.</td></tr>
+  <tr><td>9</td><td>Wallet réel (recharge, retrait, frais)</td><td>Hors périmètre v2 ; règles à définir avant de brancher le wallet Kernel.</td></tr>
   <tr><td>10</td><td>Conformité des organisations (documents, KYC)</td><td>Hors périmètre v2 ; mention « à venir » dans la fiche de l'organisation.</td></tr>
-  <tr><td>11</td><td>Valeurs zootechniques par défaut (durées, âges, protocoles)</td><td>À faire valider par un zootechnicien ou un vétérinaire avant de les livrer dans les profils.</td></tr>
-  <tr><td>12</td><td>Précision de l'indicateur « Vous êtes actuellement à … »</td><td>La ville partout, le quartier dans les grandes villes (Yaoundé, Douala) pour commencer.</td></tr>
-  <tr><td>13</td><td>Rayon de recherche par défaut de la marketplace</td><td>50 km, élargi automatiquement si aucune agence n'est trouvée.</td></tr>
+  <tr><td>11</td><td>Valeurs zootechniques par défaut</td><td>Durées, âges et protocoles validés par un zootechnicien ou un vétérinaire avant d'être livrés dans les profils.</td></tr>
+  <tr><td>12</td><td>Indicateur « Vous êtes actuellement à … »</td><td>La ville partout ; le quartier à Yaoundé et à Douala.</td></tr>
+  <tr><td>13</td><td>Rayon de recherche de la marketplace</td><td>50 km par défaut, élargi automatiquement si aucune agence n'est trouvée.</td></tr>
 </table>
 
 <p style="margin-top:8mm; color: var(--muted); font-size: 8.6pt;">FarMan · document de cadrage de la v2 · projet académique de l'École Nationale Supérieure Polytechnique de Yaoundé. Sources : demandes et précisions du porteur du projet du 18/12/2026, document « FarMan v2 : prompt pour Claude Code » du 18/12/2026, état du MVP P0 (ETAT-DU-PROJET.md), site devstarter.yowyob.com et spécification OpenAPI du Kernel consultés le 18/12/2026.</p>
