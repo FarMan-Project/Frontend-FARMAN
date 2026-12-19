@@ -82,8 +82,64 @@ export interface Agency {
   isPublic: boolean;
   /** `depot` : agence sans élevage, qui stocke et transfère (décision D10). */
   agencyType: "site" | "depot";
-  active: boolean;
+  /** Ville du référentiel des localités, quand elle y figure. */
+  cityId?: string;
+  /** governanceStatus du Kernel ; seule une agence active reçoit des saisies. */
+  status: AgencyStatus;
   createdAt: ISODateTime;
+}
+
+export type AgencyStatus = "active" | "suspended" | "closed";
+
+/**
+ * Responsabilité opérationnelle (Kernel OperationalResponsibilityResponse) : le responsable d'une agence (D11).
+ * Un responsable principal par agence à une date donnée ; une même personne peut diriger plusieurs agences.
+ * `userId` vaut `pending:<jeton>` tant que l'invitation n'est pas acceptée.
+ */
+export interface OperationalResponsibility {
+  id: ID;
+  organizationId: ID;
+  agencyId: ID;
+  userId: ID;
+  responsibilityType: "AGENCY_MANAGER";
+  primaryResponsibility: true;
+  validFrom: ISODate;
+  validTo?: ISODate;
+}
+
+/** Personnel d'une organisation (D5) : une ressource sans compte, sur le modèle des employés de paie du Kernel. */
+export interface StaffMember {
+  id: ID;
+  organizationId: ID;
+  name: string;
+  /** Fonction (Kernel `position`). */
+  jobTitle: string;
+  /** Coût mensuel (Kernel `baseSalary`), en XAF. Montant : jamais transmis au responsable (R4). */
+  monthlyCost: number;
+  /** Agence d'affectation ; absente tant que la personne n'est pas affectée. */
+  agencyId?: ID;
+  startDate?: ISODate;
+  endDate?: ISODate;
+  active: boolean;
+}
+
+/** Demande de personnel d'un responsable d'agence, puis décision du business owner (3.6). */
+export interface StaffRequest {
+  id: ID;
+  organizationId: ID;
+  agencyId: ID;
+  requestedBy: ID;
+  count: number;
+  jobTitle: string;
+  startDate: ISODate;
+  endDate?: ISODate;
+  reason: string;
+  status: "pending" | "accepted" | "rejected";
+  createdAt: ISODateTime;
+  decidedBy?: ID;
+  decidedAt?: ISODateTime;
+  decisionReason?: string;
+  staffIds: ID[];
 }
 
 export interface User {
@@ -111,6 +167,8 @@ export interface Invitation {
   token: string;
   organizationId: ID;
   role: Role;
+  /** Agences que l'invité dirigera (responsable d'agence). */
+  agencyIds: ID[];
   contact: string;
   state: "pending" | "used" | "expired";
   createdAt: ISODateTime;
@@ -120,25 +178,37 @@ export interface Invitation {
 export type Vocation = "broiler" | "layer_eggs" | "layer_chicks" | "broiler_chicks";
 export const VOCATIONS: Vocation[] = ["layer_eggs", "broiler", "layer_chicks", "broiler_chicks"];
 
-export interface Line {
+/**
+ * Espace physique d'une agence (Kernel PhysicalSpaceResponse) : un arbre de regroupements (bâtiment, ligne)
+ * dont les feuilles sont les enclos, qui hébergent les lots. Fonctions utiles : src/lib/domain/spaces.ts.
+ */
+interface SpaceBase {
   id: ID;
   organizationId: ID;
   agencyId: ID;
+  parentSpaceId?: ID;
+  code: string;
   name: string;
-  vocation: Vocation;
   description: string;
-  archived: boolean;
+  /** Profondeur dans l'arbre (0 pour une racine). */
+  levelNumber: number;
+  active: boolean;
+}
+
+/** Regroupement d'espaces. Une ligne porte la vocation de ses enclos. */
+export interface SpaceGroup extends SpaceBase {
+  spaceType: "building" | "line";
+  vocation?: Vocation;
+  capacity: 0;
 }
 
 export type PenType = "closed" | "open" | "brooder" | "incubator";
 export type PenState = "active" | "sanitary_break" | "out_of_service";
 
-export interface Pen {
-  id: ID;
-  organizationId: ID;
-  agencyId: ID;
-  lineId: ID;
-  name: string;
+/** Enclos : l'espace qui héberge les lots. Sa vocation est la sienne, ou celle de son plus proche ancêtre. */
+export interface Pen extends SpaceBase {
+  spaceType: "pen";
+  vocation?: Vocation;
   type: PenType;
   capacity: number;
   unit: "birds" | "eggs";
@@ -147,15 +217,7 @@ export interface Pen {
   version: number;
 }
 
-export interface Assignment {
-  id: ID;
-  organizationId: ID;
-  userId: ID;
-  penId?: ID;
-  lineId?: ID;
-  validFrom: ISODate;
-  validTo?: ISODate;
-}
+export type PhysicalSpace = SpaceGroup | Pen;
 
 export interface Category {
   id: ID;
@@ -526,9 +588,10 @@ export interface DB {
   users: User[];
   memberships: Membership[];
   invitations: Invitation[];
-  lines: Line[];
-  pens: Pen[];
-  assignments: Assignment[];
+  spaces: PhysicalSpace[];
+  responsibilities: OperationalResponsibility[];
+  staff: StaffMember[];
+  staffRequests: StaffRequest[];
   categories: Category[];
   breeds: Breed[];
   units: Unit[];

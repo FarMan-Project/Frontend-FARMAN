@@ -14,7 +14,7 @@ import { Amount } from "@/components/data/Amount";
 import { useT } from "@/lib/i18n/provider";
 import { owner } from "@/lib/i18n/messages/owner";
 import { common } from "@/lib/i18n/messages/common";
-import { useOrganizationData } from "@/lib/services/scope";
+import { useScopedData } from "@/lib/services/scope";
 import { addDays, formatDate, formatNumber, todayISO } from "@/lib/format";
 import type { Item, ItemCategory, StockLot, StockMovement } from "@/lib/domain/types";
 
@@ -33,7 +33,7 @@ export default function StocksPage() {
   const c = useT(common).m;
   const [cat, setCat] = useState<ItemCategory | "all">("all");
   const [open, setOpen] = useState<Row | null>(null);
-  const data = useOrganizationData((db, sc) => {
+  const data = useScopedData((db, sc) => {
     const today = todayISO();
     const rows: Row[] = db.items
       .filter((i) => i.organizationId === sc.organizationId && !i.archived)

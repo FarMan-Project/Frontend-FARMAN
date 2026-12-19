@@ -31,7 +31,7 @@ export default function RequestPage() {
     (db) => ({
       history: db.organizationStatusChanges.filter((x) => x.organizationId === organization?.id).sort((a, b) => b.at.localeCompare(a.at)),
       multi: db.memberships.filter((x) => x.userId === session?.userId && x.active).length > 1,
-      hasSpaces: db.lines.some((l) => l.organizationId === organization?.id),
+      hasSpaces: db.spaces.some((x) => x.organizationId === organization?.id),
     }),
     [organization?.id, session?.userId],
   );

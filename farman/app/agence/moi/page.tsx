@@ -2,19 +2,21 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Bell, ChevronRight, CloudDownload, LogOut, RefreshCw, UserRound } from "lucide-react";
+import { Bell, ChevronRight, CloudDownload, Contact, LayoutGrid, LogOut, RefreshCw, UserRound } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { LanguageToggle, ThemeToggle } from "@/components/shell/Toggles";
 import { useSyncState } from "@/components/shell/SyncBadge";
 import { useT } from "@/lib/i18n/provider";
 import { sup } from "@/lib/i18n/messages/supervisor";
 import { common } from "@/lib/i18n/messages/common";
+import { org } from "@/lib/i18n/messages/organization";
 import { useSession } from "@/lib/session";
 
 export default function MePage() {
   const { m, f } = useT(sup);
   const me = m.me;
   const c = useT(common).m;
+  const o = useT(org).m;
   const { user, organization, logout } = useSession();
   const { pending } = useSyncState();
   const router = useRouter();
@@ -24,6 +26,8 @@ export default function MePage() {
     { href: "/agence/synchronisation", icon: <RefreshCw className="size-5" />, label: me.queue, badge: pending || undefined },
     { href: "/agence/preparation", icon: <CloudDownload className="size-5" />, label: me.prepare },
     { href: "/notifications", icon: <Bell className="size-5" />, label: me.notifications },
+    { href: "/agence/espaces", icon: <LayoutGrid className="size-5" />, label: o.tree.title },
+    { href: "/agence/personnel", icon: <Contact className="size-5" />, label: o.requests.title },
   ];
   return (
     <div className="space-y-5 lg:max-w-3xl">

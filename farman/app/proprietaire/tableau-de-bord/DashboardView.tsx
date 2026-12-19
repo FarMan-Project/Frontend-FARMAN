@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { cn } from "@/lib/cn";
 import { AlertOctagon, AlertTriangle, CloudAlert, Egg, Gauge, HandCoins, PackagePlus, Skull, TrendingUp, Users, Wheat } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Card, CardHeader } from "@/components/ui/Card";
@@ -16,11 +17,12 @@ import { useT } from "@/lib/i18n/provider";
 import { owner } from "@/lib/i18n/messages/owner";
 import { common } from "@/lib/i18n/messages/common";
 import { account } from "@/lib/i18n/messages/account";
-import { useOrganizationData } from "@/lib/services/scope";
+import { useScopedData } from "@/lib/services/scope";
 import { activeBatches, dailySeries, lastEntryByPen } from "@/lib/services/selectors";
 import { useCommand } from "@/lib/services/useCommand";
 import { feedConversion, meanWeightG } from "@/lib/domain/metrics";
 import { penOccupancy } from "@/lib/domain/rules";
+import { ancestorsOf, groupsOf, pensOf } from "@/lib/domain/spaces";
 import { addDays, formatDate, formatMoney, formatNumber, formatTime, todayISO } from "@/lib/format";
 import { useUrlFilters } from "@/lib/useUrlFilters";
 
@@ -32,17 +34,23 @@ export function DashboardView() {
   const { run } = useCommand();
   const toast = useToast();
   // Filters live in the URL (shareable, survive a reload).
-  const [filters, setFilters] = useUrlFilters({ ligne: "all", enclos: "all", lot: "all", jours: "30" });
-  const { ligne: lineId, enclos: penId, lot: batchId } = filters;
+  const [filters, setFilters] = useUrlFilters({ agence: "all", ligne: "all", enclos: "all", lot: "all", jours: "30" });
+  const { agence: agencyFilter, ligne: lineId, enclos: penId, lot: batchId } = filters;
   const days = [7, 14, 30, 45].includes(Number(filters.jours)) ? Number(filters.jours) : 30;
   const today = todayISO();
 
-  const data = useOrganizationData(
+  const data = useScopedData(
     (db, s) => {
       const organization = db.organizations.find((x) => x.id === s.organizationId)!;
-      const lines = db.lines.filter((l) => l.organizationId === s.organizationId && !l.archived);
-      const allPens = db.pens.filter((p) => p.organizationId === s.organizationId);
-      const scopePens = allPens.filter((p) => (lineId === "all" || p.lineId === lineId) && (penId === "all" || p.id === penId));
+      // 3.7 : vue consolidée de toutes les agences, ou d'une seule ; un id inconnu revient à « toutes ».
+      const agencies = db.agencies.filter((a) => s.agencyIds.includes(a.id)).sort((a, z) => Number(z.isHeadquarter) - Number(a.isHeadquarter) || a.name.localeCompare(z.name, "fr"));
+      const agencyId = agencies.some((a) => a.id === agencyFilter) ? agencyFilter : "all";
+      const inAgency = (id: string | undefined) => agencyId === "all" || id === agencyId;
+      const lines = groupsOf(db, s.organizationId).filter((g) => g.spaceType === "line" && g.active && inAgency(g.agencyId));
+      const allPens = pensOf(db, s.organizationId)
+        .filter((p) => p.active && inAgency(p.agencyId))
+        .map((p) => ({ p, lines: ancestorsOf(db, p).map((a) => a.id) }));
+      const scopePens = allPens.filter((x) => (lineId === "all" || x.lines.includes(lineId)) && (penId === "all" || x.p.id === penId)).map((x) => x.p);
       const penSet = new Set(scopePens.map((p) => p.id));
       const batchOptions = activeBatches(db, s.organizationId).filter((b) => penSet.has(b.penId));
       // An unknown or out-of-scope batch id falls back to "all".
@@ -71,8 +79,9 @@ export function DashboardView() {
       const fcrs = broilers.map((b) => feedConversion(b, db.journal)).filter((x): x is number => x !== null);
       // Filtered view: only sales linked to the batches in scope (output-stock sales have no batch).
       const scoped = lineId !== "all" || penId !== "all" || !!selected;
-      const revenue = db.sales.filter((x) => x.organizationId === s.organizationId && x.activityDate >= since && (!scoped || (!!x.batchId && ids.has(x.batchId)))).reduce((x, y) => x + y.total, 0);
-      const inputs = db.movements.filter((mv) => mv.organizationId === s.organizationId && mv.type === "consumption" && mv.activityDate >= since && (!mv.batchId || ids.has(mv.batchId))).reduce((x, mv) => x + -mv.quantity * mv.unitCost, 0);
+      const revenue = db.sales.filter((x) => x.organizationId === s.organizationId && x.activityDate >= since && inAgency(x.agencyId) && (!scoped || (!!x.batchId && ids.has(x.batchId)))).reduce((x, y) => x + y.total, 0);
+      const inputs = db.movements.filter((mv) => mv.organizationId === s.organizationId && mv.type === "consumption" && mv.activityDate >= since && inAgency(mv.agencyId) && (!mv.batchId || ids.has(mv.batchId))).reduce((x, mv) => x + -mv.quantity * mv.unitCost, 0);
+      const subjectAgency = (type: string, id: string) => (type === "pen" ? allPens.find((x) => x.p.id === id)?.p.agencyId : type === "batch" ? db.batches.find((b) => b.id === id)?.agencyId : undefined);
       const eggSeries = dailySeries(journal.filter((j) => j.type === "eggs"), days, (e) => e.reduce((x, j) => x + (j.eggsTotal ?? 0), 0), today);
       const mortSeries = dailySeries(journal.filter((j) => j.type === "mortality"), days, (e) => e.reduce((x, j) => x + (j.mortality ?? 0), 0), today).map((r) => ({ ...r, value: r.value ?? 0 }));
       const weightBatch = broilers.sort((a, z) => z.currentCount - a.currentCount)[0];
@@ -86,6 +95,8 @@ export function DashboardView() {
       const occupied = pens.filter((p) => batches.some((b) => b.penId === p.id)).length;
       return {
         organization,
+        agencies,
+        agencyId,
         lines,
         allPens,
         batchOptions,
@@ -111,14 +122,14 @@ export function DashboardView() {
         late,
         recordedToday,
         occupied,
-        alerts: db.alerts.filter((a) => a.organizationId === s.organizationId && (a.status === "active" || a.status === "acknowledged")).sort((a, z) => (a.severity === "critical" ? -1 : 1) - (z.severity === "critical" ? -1 : 1)),
-        names: Object.fromEntries([...db.pens.map((p) => [p.id, p.name]), ...db.batches.map((b) => [b.id, b.code]), ...db.items.map((i) => [i.id, i.name])]),
-        losses: db.losses.filter((x) => x.organizationId === s.organizationId && x.status === "awaiting_confirmation").map((x) => ({ x, code: db.batches.find((b) => b.id === x.batchId)?.code ?? "—", author: db.users.find((u) => u.id === x.author)?.name ?? "—" })),
+        alerts: db.alerts.filter((a) => a.organizationId === s.organizationId && (a.status === "active" || a.status === "acknowledged") && (a.subjectType === "item" || agencyId === "all" || subjectAgency(a.subjectType, a.subjectId) === agencyId)).sort((a, z) => (a.severity === "critical" ? -1 : 1) - (z.severity === "critical" ? -1 : 1)),
+        names: Object.fromEntries([...pensOf(db, s.organizationId).map((p) => [p.id, p.name]), ...db.batches.map((b) => [b.id, b.code]), ...db.items.map((i) => [i.id, i.name])]),
+        losses: db.losses.filter((x) => x.organizationId === s.organizationId && x.status === "awaiting_confirmation" && (agencyId === "all" || db.batches.find((b) => b.id === x.batchId)?.agencyId === agencyId)).map((x) => ({ x, code: db.batches.find((b) => b.id === x.batchId)?.code ?? "—", author: db.users.find((u) => u.id === x.author)?.name ?? "—" })),
         anomalies: db.anomalies.filter((a) => a.organizationId === s.organizationId && a.status === "open").sort((a, z) => z.at.localeCompare(a.at)),
         now: new Date().toISOString(),
       };
     },
-    [lineId, penId, batchId, days],
+    [agencyFilter, lineId, penId, batchId, days],
   );
   if (!data) return <PageSkeleton />;
   const fresh = f(d.explain.freshness, { time: formatTime(data.now) });
@@ -144,7 +155,17 @@ export function DashboardView() {
           </>
         }
       />
-      <div className="mb-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className={cn("mb-6 grid gap-3 sm:grid-cols-2", data.agencies.length > 1 ? "xl:grid-cols-5" : "xl:grid-cols-4")}>
+        {data.agencies.length > 1 && (
+          <Select value={data.agencyId} onChange={(e) => setFilters({ agence: e.target.value, ligne: "all", enclos: "all", lot: "all" })} aria-label={d.agency}>
+            <option value="all">{d.allAgencies}</option>
+            {data.agencies.map((a) => (
+              <option key={a.id} value={a.id}>
+                {a.name}
+              </option>
+            ))}
+          </Select>
+        )}
         <Select value={lineId} onChange={(e) => setFilters({ ligne: e.target.value, enclos: "all", lot: "all" })} aria-label={d.line}>
           <option value="all">{d.allLines}</option>
           {data.lines.map((l) => (
@@ -156,8 +177,8 @@ export function DashboardView() {
         <Select value={penId} onChange={(e) => setFilters({ enclos: e.target.value, lot: "all" })} aria-label={d.pen}>
           <option value="all">{d.allPens}</option>
           {data.allPens
-            .filter((p) => lineId === "all" || p.lineId === lineId)
-            .map((p) => (
+            .filter((x) => lineId === "all" || x.lines.includes(lineId))
+            .map(({ p }) => (
               <option key={p.id} value={p.id}>
                 {p.name}
               </option>

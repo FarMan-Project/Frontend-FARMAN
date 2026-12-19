@@ -13,24 +13,25 @@ import { batchStateTone } from "@/components/lots/LotDetail";
 import { useT } from "@/lib/i18n/provider";
 import { sup } from "@/lib/i18n/messages/supervisor";
 import { common } from "@/lib/i18n/messages/common";
-import { useOrganizationData } from "@/lib/services/scope";
+import { useScopedData } from "@/lib/services/scope";
 import { penOccupancy, ageInDays } from "@/lib/domain/rules";
 import { formatAge, formatDate, formatNumber, todayISO } from "@/lib/format";
+import { findPen, pathOf } from "@/lib/domain/spaces";
 
 export default function PenDetail() {
   const { id } = useParams<{ id: string }>();
   const { m, lang } = useT(sup);
   const p = m.pen;
   const c = useT(common).m;
-  const data = useOrganizationData(
+  const data = useScopedData(
     (db, s) => {
       if (!s.penIds.includes(id)) return null;
-      const pen = db.pens.find((x) => x.id === id)!;
+      const pen = findPen(db, id)!;
       const batches = db.batches.filter((b) => b.penId === id && b.state !== "closed");
       const ids = new Set(batches.map((b) => b.id));
       return {
         pen,
-        line: db.lines.find((l) => l.id === pen.lineId)!,
+        path: pathOf(db, pen),
         organization: db.organizations.find((f) => f.id === s.organizationId)!,
         batches,
         occ: penOccupancy(pen, db.batches),
@@ -51,7 +52,7 @@ export default function PenDetail() {
   const today = todayISO();
   return (
     <div className="space-y-5">
-      <Breadcrumb items={[{ label: data.organization.name, href: "/agence" }, { label: data.line.name }, { label: data.pen.name }]} />
+      <Breadcrumb items={[{ label: data.organization.name, href: "/agence" }, { label: data.path }]} />
       <div className="flex items-start justify-between gap-3">
         <div>
           <h1 className="font-serif text-[2rem] font-bold leading-tight">{data.pen.name}</h1>

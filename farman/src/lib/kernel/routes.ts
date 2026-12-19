@@ -101,18 +101,13 @@ export const COMMAND_ROUTES = {
   },
 
   // ---- Espaces et référentiels ---------------------------------------------------------------------
-  "line.save": {
-    coverage: "partial",
-    operations: [{ target: "kernel", method: "post", path: `${ORG}/agencies/{agencyId}/physical-spaces`, body: "CreatePhysicalSpaceRequest", when: "spaceType « line »" }],
-    gap: "Le Kernel crée des espaces physiques mais n'expose ni modification ni archivage : ces deux actions restent simulées.",
-  },
-  "pen.save": {
+  "space.save": {
     coverage: "partial",
     operations: [
-      { target: "kernel", method: "post", path: `${ORG}/agencies/{agencyId}/physical-spaces`, body: "CreatePhysicalSpaceRequest", when: "création, spaceType « pen », parentSpaceId = la ligne" },
-      { target: "farman", method: "patch", path: "/farman-api/physical-spaces/{spaceId}", when: "modification : capacité, état, équipements" },
+      { target: "kernel", method: "post", path: `${ORG}/agencies/{agencyId}/physical-spaces`, body: "CreatePhysicalSpaceRequest", when: "création : parentSpaceId, code, name, spaceType, levelNumber, capacity" },
+      { target: "farman", method: "patch", path: "/farman-api/physical-spaces/{spaceId}", when: "modification, déplacement dans l'arbre, archivage, état et équipements d'un enclos" },
     ],
-    gap: "Pas de modification d'espace dans le Kernel ; l'état (vide sanitaire, hors service) et les équipements sont propres à FarMan.",
+    gap: "Le Kernel crée des espaces physiques mais n'expose ni modification, ni déplacement, ni archivage ; l'état (vide sanitaire, hors service), la vocation et les équipements sont propres à FarMan.",
   },
   "category.save": {
     coverage: "farman",
@@ -148,16 +143,57 @@ export const COMMAND_ROUTES = {
     gap: "Les réglages d'élevage (seuils de mortalité, heure limite de saisie) n'ont pas d'équivalent dans le Kernel.",
   },
   "member.invite": {
-    coverage: "partial",
+    coverage: "direct",
     operations: [{ target: "kernel", method: "post", path: "/api/employees/invite", body: "InviteEmployeeRequest" }],
-    gap: "Le Kernel affecte un employé à une agence (agencyId), pas à des enclos : le périmètre par enclos disparaît en phase 3.",
+    note: "Le Kernel porte une agence par invitation (agencyId) ; une invitation à plusieurs agences donne une opération par agence.",
   },
-  "assignment.set": {
+  "responsibility.set": {
     coverage: "partial",
+    operations: [{ target: "kernel", method: "post", path: `${ORG}/agencies/{agencyId}/operational-responsibilities`, body: "AssignOperationalResponsibilityRequest" }],
+    gap: "Le Kernel ne porte pas de date de début (validFrom) ni de fin : l'historique des responsables d'une agence est tenu par le serveur simulé.",
+  },
+  "agency.save": {
+    coverage: "direct",
     operations: [
-      { target: "kernel", method: "post", path: `${ORG}/agencies/{agencyId}/operational-responsibilities`, body: "AssignOperationalResponsibilityRequest", when: "une opération par espace confié" },
+      { target: "kernel", method: "post", path: `${ORG}/agencies`, body: "CreateAgencyRequest", when: "création" },
+      { target: "kernel", method: "patch", path: `${ORG}/agencies/{agencyId}`, body: "UpdateAgencyRequest", when: "modification" },
     ],
-    gap: "La date de début d'affectation (validFrom) n'existe pas dans le Kernel.",
+    note: "code, name, city, latitude, longitude, phone, whatsapp, isPublic ; le type site / dépôt est propre à FarMan (D10).",
+  },
+  "agency.suspend": {
+    coverage: "direct",
+    operations: [{ target: "kernel", method: "post", path: `${ORG}/agencies/{agencyId}/suspend`, body: "GovernanceActionRequest" }],
+  },
+  "agency.activate": {
+    coverage: "direct",
+    operations: [{ target: "kernel", method: "post", path: `${ORG}/agencies/{agencyId}/activate`, body: "GovernanceActionRequest" }],
+  },
+  "agency.close": {
+    coverage: "direct",
+    operations: [{ target: "kernel", method: "post", path: `${ORG}/agencies/{agencyId}/close`, body: "GovernanceActionRequest" }],
+  },
+  "staff.save": {
+    coverage: "partial",
+    operations: [{ target: "kernel", method: "post", path: "/api/v1/payroll/employees", body: "UpsertPayrollEmployeeRequest" }],
+    gap: "Le Kernel exige un matricule et des données de paie (catégorie, échelon) que FarMan ne demande pas ; displayName, position et baseSalary suffisent ici.",
+  },
+  "staff.assign": {
+    coverage: "partial",
+    operations: [{ target: "kernel", method: "put", path: "/api/v1/payroll/employees/{payrollEmployeeId}", body: "UpsertPayrollEmployeeRequest" }],
+    gap: "Le Kernel porte l'agence (agencyId) et la date d'embauche, pas une période d'affectation : la date de fin est simulée.",
+  },
+  "staffRequest.create": {
+    coverage: "farman",
+    operations: [{ target: "farman", method: "post", path: "/farman-api/staff-requests" }],
+    note: "Même forme qu'une demande Kernel (…/delegation/change-requests) : une demande, puis une décision.",
+  },
+  "staffRequest.accept": {
+    coverage: "farman",
+    operations: [{ target: "farman", method: "post", path: "/farman-api/staff-requests/{requestId}/decision", when: "décision « acceptée », avec les personnes affectées" }],
+  },
+  "staffRequest.reject": {
+    coverage: "farman",
+    operations: [{ target: "farman", method: "post", path: "/farman-api/staff-requests/{requestId}/decision", when: "décision « refusée », motif obligatoire" }],
   },
   "member.deactivate": {
     coverage: "partial",

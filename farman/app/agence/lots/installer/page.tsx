@@ -12,12 +12,13 @@ import { useToast } from "@/components/ui/Toast";
 import { useT } from "@/lib/i18n/provider";
 import { sup } from "@/lib/i18n/messages/supervisor";
 import { common, errorText } from "@/lib/i18n/messages/common";
-import { useOrganizationData } from "@/lib/services/scope";
+import { useScopedData } from "@/lib/services/scope";
 import { useCommand } from "@/lib/services/useCommand";
 import { penOccupancy } from "@/lib/domain/rules";
 import { uid } from "@/lib/mock/util";
 import { formatDate, formatNumber, todayISO } from "@/lib/format";
 import { VOCATIONS, type Vocation } from "@/lib/domain/types";
+import { findPen } from "@/lib/domain/spaces";
 
 export default function InstallPage() {
   const { m, f, lang } = useT(sup);
@@ -35,11 +36,11 @@ export default function InstallPage() {
   const [penId, setPenId] = useState("");
   const [waiver, setWaiver] = useState("");
   const [name, setName] = useState("");
-  const data = useOrganizationData((db, s) => ({
+  const data = useScopedData((db, s) => ({
     receipts: db.chickReceipts.filter((x) => x.organizationId === s.organizationId && !x.installedBatchId).map((x) => ({ x, breed: db.breeds.find((b) => b.id === x.breedId)?.name ?? "" })),
     breeds: db.breeds.filter((b) => b.organizationId === s.organizationId && !b.archived),
     pens: s.penIds
-      .map((id) => db.pens.find((p) => p.id === id)!)
+      .map((id) => findPen(db, id)!)
       .filter((p) => p && p.state === "active")
       .map((p) => ({ p, free: Math.max(0, p.capacity - penOccupancy(p, db.batches)) })),
   }));

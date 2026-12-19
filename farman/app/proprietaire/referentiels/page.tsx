@@ -12,7 +12,7 @@ import { Tabs } from "@/components/ui/Tabs";
 import { useT } from "@/lib/i18n/provider";
 import { owner } from "@/lib/i18n/messages/owner";
 import { common } from "@/lib/i18n/messages/common";
-import { useOrganizationData } from "@/lib/services/scope";
+import { useScopedData } from "@/lib/services/scope";
 import { useCommand } from "@/lib/services/useCommand";
 import { VOCATIONS, type Breed, type Category, type Dimension, type LossCause, type LossType, type Unit, type Vocation } from "@/lib/domain/types";
 
@@ -27,7 +27,7 @@ export default function ReferentialsPage() {
   const [tab, setTab] = useState<Tab>("categories");
   const [drawer, setDrawer] = useState<{ tab: Tab; item?: Category | Breed | LossCause } | null>(null);
   const [form, setForm] = useState<Record<string, string | boolean | string[]>>({});
-  const data = useOrganizationData((db, s) => ({
+  const data = useScopedData((db, s) => ({
     categories: db.categories.filter((x) => x.organizationId === s.organizationId && !x.archived),
     breeds: db.breeds.filter((x) => x.organizationId === s.organizationId && !x.archived),
     units: db.units.filter((x) => x.organizationId === s.organizationId),

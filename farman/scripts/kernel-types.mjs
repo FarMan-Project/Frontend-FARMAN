@@ -24,6 +24,7 @@ const PATH_PREFIXES = [
   "/api/actors/me",
   "/api/organizations", // organisations, agences, espaces physiques, responsabilités, délégation
   "/api/employees",
+  "/api/v1/payroll/employees", // personnel sans compte (phase 3, D5)
   "/api/settings/agency/",
   "/api/stock/",
   "/api/product-core/products",

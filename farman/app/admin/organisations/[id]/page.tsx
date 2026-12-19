@@ -87,7 +87,7 @@ export default function OrganizationDetailPage() {
                     </span>
                   </span>
                   {a.isHeadquarter && <StatusPill tone="info">{d.headquarter}</StatusPill>}
-                  {!a.active && <StatusPill tone="neutral">{d.inactive}</StatusPill>}
+                  {a.status !== "active" && <StatusPill tone="neutral">{d.inactive}</StatusPill>}
                 </li>
               ))}
             </ul>

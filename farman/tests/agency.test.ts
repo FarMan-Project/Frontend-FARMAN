@@ -26,13 +26,13 @@ describe("seed", () => {
     for (const o of db.organizations) {
       const hqs = db.agencies.filter((a) => a.organizationId === o.id && a.isHeadquarter);
       expect(hqs).toHaveLength(1);
-      expect(hqs[0]).toMatchObject({ active: true, code: `${o.code}-SIEGE`, agencyType: "site" });
+      expect(hqs[0]).toMatchObject({ status: "active", code: `${o.code}-SIEGE`, agencyType: "site" });
     }
   });
 
   it("attaches every space, batch, stock and sale to an agency of the same organization", () => {
     const agencyOrg = new Map(db.agencies.map((a) => [a.id, a.organizationId]));
-    const rows = [...db.lines, ...db.pens, ...db.batches, ...db.balances, ...db.stockLots, ...db.receipts, ...db.sales, ...db.outputStock, ...db.movements, ...db.chickReceipts];
+    const rows = [...db.spaces, ...db.batches, ...db.balances, ...db.stockLots, ...db.receipts, ...db.sales, ...db.outputStock, ...db.movements, ...db.chickReceipts];
     expect(rows.length).toBeGreaterThan(50);
     for (const r of rows) expect(agencyOrg.get(r.agencyId)).toBe(r.organizationId);
   });
@@ -43,7 +43,7 @@ describe("headquarters creation", () => {
     const reg = run({ userId: null, organizationId: null }, { type: "auth.register", payload: { requestId: "r-ag", name: "Awa", email: "awa@agence.cm", phone: "", password: "motdepasse1", organizationName: "Test", longName: "", activityTypeCode: "PIG", cityId: "yaounde", language: "fr" } });
     expect(reg.status).toBe("confirmed");
     const hq = headquartersOf(db, reg.entityId!)!;
-    expect(hq).toMatchObject({ isHeadquarter: true, active: true, isPublic: false });
+    expect(hq).toMatchObject({ isHeadquarter: true, status: "active", isPublic: false });
     expect(hq.latitude).toBeCloseTo(3.87, 1);
   });
 
@@ -62,10 +62,10 @@ describe("agency resolution (X-Agency-Id)", () => {
 
   it("falls back to the headquarters and stamps created records with it", () => {
     const hq = headquartersOf(db, owner.organizationId!)!.id;
-    const line = run(owner, { type: "line.save", payload: { name: "Ligne A", vocation: "broiler", description: "" } });
-    const pen = run(owner, { type: "pen.save", payload: { lineId: line.entityId!, name: "Enclos A", type: "closed", capacity: 100, unit: "birds", equipment: [], state: "active" } });
-    expect(db.lines.find((l) => l.id === line.entityId)!.agencyId).toBe(hq);
-    expect(db.pens.find((p) => p.id === pen.entityId)!.agencyId).toBe(hq);
+    const line = run(owner, { type: "space.save", payload: { spaceType: "line", name: "Ligne A", vocation: "broiler", description: "" } });
+    const pen = run(owner, { type: "space.save", payload: { spaceType: "pen", parentSpaceId: line.entityId!, name: "Enclos A", description: "", pen: { type: "closed", capacity: 100, unit: "birds", equipment: [], state: "active" } } });
+    expect(db.spaces.find((l) => l.id === line.entityId)!.agencyId).toBe(hq);
+    expect(db.spaces.find((p) => p.id === pen.entityId)!.agencyId).toBe(hq);
 
     const item = run(owner, { type: "item.save", payload: { name: "Aliment agence", category: "feed", unit: "kg", alertThreshold: 0 } }).entityId!;
     const supplierId = db.suppliers.find((s) => s.organizationId === owner.organizationId)!.id;
@@ -81,7 +81,7 @@ describe("agency resolution (X-Agency-Id)", () => {
 
   it("refuses an inactive agency", () => {
     const hq = headquartersOf(db, owner.organizationId!)!;
-    hq.active = false;
+    hq.status = "suspended";
     expect(run({ ...owner, agencyId: hq.id }, save)).toMatchObject({ status: "rejected", message: "forbidden" });
   });
 });

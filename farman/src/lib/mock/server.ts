@@ -20,6 +20,9 @@ import { stockHandlers } from "./kernel/stock";
 import { salesHandlers } from "./kernel/sales";
 import { notificationsHandlers } from "./kernel/notifications";
 import { actorsHandlers } from "./kernel/actors";
+import { agenciesHandlers } from "./kernel/agencies";
+import { staffHandlers } from "./kernel/staff";
+import { staffRequestsHandlers } from "./farman/staffRequests";
 import { journalHandlers } from "./farman/journal";
 import { healthHandlers } from "./farman/health";
 import { lossesHandlers } from "./farman/losses";
@@ -28,7 +31,7 @@ import { referentialsHandlers } from "./farman/referentials";
 import { alertActionsHandlers } from "./farman/alertActions";
 import { contactHandlers } from "./farman/contact";
 
-export { applyMovement, createHeadquarters, defaultSettings, defaultUnits, headquartersOf, membershipOf, scopePenIds } from "./core";
+export { applyMovement, createHeadquarters, defaultSettings, defaultUnits, headquartersOf, managersOfAgency, membershipOf, scopeAgencyIds, scopePenIds, setResponsibility } from "./core";
 export type { Ctx, Envelope } from "./core";
 
 const handlers: Handlers = {
@@ -42,6 +45,9 @@ const handlers: Handlers = {
   ...salesHandlers,
   ...notificationsHandlers,
   ...actorsHandlers,
+  ...agenciesHandlers,
+  ...staffHandlers,
+  ...staffRequestsHandlers,
   ...journalHandlers,
   ...healthHandlers,
   ...lossesHandlers,
@@ -90,7 +96,7 @@ export function commit(db: DB, ctx: Ctx, env: Envelope): CommitResult {
   let result: CommitResult;
   try {
     const role = authorize(db, ctx, env.command.type);
-    const scoped: Ctx = { ...ctx, agencyId: resolveAgency(db, ctx) };
+    const scoped: Ctx = { ...ctx, agencyId: resolveAgency(db, ctx, role) };
     const h = handlers[env.command.type] as unknown as (db: DB, ctx: Ctx, role: Role | null, op: string, p: unknown) => CommitResult;
     result = h(db, scoped, role, env.operationId, env.command.payload);
     if (ctx.organizationId) evaluateAlerts(db, ctx.organizationId);

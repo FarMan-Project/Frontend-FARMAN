@@ -9,17 +9,18 @@ import { batchStateTone } from "@/components/lots/LotDetail";
 import { useT } from "@/lib/i18n/provider";
 import { sup } from "@/lib/i18n/messages/supervisor";
 import { common } from "@/lib/i18n/messages/common";
-import { useOrganizationData } from "@/lib/services/scope";
+import { useScopedData } from "@/lib/services/scope";
 import { ageInDays } from "@/lib/domain/rules";
 import { formatAge, formatNumber, todayISO } from "@/lib/format";
+import { findPen } from "@/lib/domain/spaces";
 
 export default function AgencyLots() {
   const { m, f, lang } = useT(sup);
   const c = useT(common).m;
-  const data = useOrganizationData((db, s) =>
+  const data = useScopedData((db, s) =>
     db.batches
       .filter((b) => b.organizationId === s.organizationId && s.penIds.includes(b.penId) && b.state !== "closed")
-      .map((b) => ({ b, pen: db.pens.find((p) => p.id === b.penId)!.name }))
+      .map((b) => ({ b, pen: findPen(db, b.penId)!.name }))
       .sort((a, z) => a.pen.localeCompare(z.pen)),
   );
   if (!data) return <PageSkeleton />;

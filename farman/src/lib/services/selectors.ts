@@ -1,6 +1,7 @@
 import type { Batch, DB, JournalEntry } from "@/lib/domain/types";
 import { ageInDays, penOccupancy } from "@/lib/domain/rules";
 import { addDays, todayISO } from "@/lib/format";
+import { findPen } from "@/lib/domain/spaces";
 
 export const activeBatches = (db: DB, organizationId: string) => db.batches.filter((b) => b.organizationId === organizationId && b.state !== "closed" && b.state !== "planned");
 
@@ -30,7 +31,7 @@ export function dailySeries(journal: JournalEntry[], days: number, pick: (entrie
 }
 
 export function occupancyOf(db: DB, penId: string) {
-  const pen = db.pens.find((p) => p.id === penId)!;
+  const pen = findPen(db, penId)!;
   return penOccupancy(pen, db.batches);
 }
 

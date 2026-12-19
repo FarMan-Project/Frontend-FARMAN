@@ -15,9 +15,10 @@ import { useToast } from "@/components/ui/Toast";
 import { useT } from "@/lib/i18n/provider";
 import { owner } from "@/lib/i18n/messages/owner";
 import { common } from "@/lib/i18n/messages/common";
-import { useOrganizationData } from "@/lib/services/scope";
+import { useScopedData } from "@/lib/services/scope";
 import { useCommand } from "@/lib/services/useCommand";
-import { supervisorsOfPen } from "@/lib/mock/alerts";
+import { managersOfAgency } from "@/lib/mock/server";
+import { org } from "@/lib/i18n/messages/organization";
 import { formatDate, todayISO } from "@/lib/format";
 
 export default function TeamPage() {
@@ -28,24 +29,31 @@ export default function TeamPage() {
   const toast = useToast();
   const { run } = useCommand();
   const [deactivate, setDeactivate] = useState<{ id: string; name: string } | null>(null);
-  const [whoPen, setWhoPen] = useState("");
+  const o = useT(org);
+  const [whoAgency, setWhoAgency] = useState("");
   const [whoDate, setWhoDate] = useState(todayISO());
-  const data = useOrganizationData((db, s) => {
+  const data = useScopedData((db, s) => {
     const members = db.memberships
       .filter((x) => x.organizationId === s.organizationId)
       .map((mb) => {
         const user = db.users.find((u) => u.id === mb.userId)!;
         const today = todayISO();
-        const asg = db.assignments.filter((a) => a.userId === mb.userId && a.organizationId === s.organizationId && a.validFrom <= today && (!a.validTo || a.validTo >= today));
-        const chips = asg.map((a) => (a.lineId ? `${db.lines.find((l) => l.id === a.lineId)?.name} · ${t.wholeLine}` : db.pens.find((p) => p.id === a.penId)?.name ?? ""));
+        const led = db.responsibilities.filter((r) => r.userId === mb.userId && r.organizationId === s.organizationId && r.validFrom <= today && (!r.validTo || r.validTo >= today));
+        const chips = led.map((r) => db.agencies.find((a) => a.id === r.agencyId)?.name ?? "");
         return { mb, user, chips };
       })
       .sort((a, b) => Number(b.mb.active) - Number(a.mb.active) || a.mb.role.localeCompare(b.mb.role));
     const invitations = db.invitations.filter((i) => i.organizationId === s.organizationId && i.state === "pending");
-    const pens = db.pens.filter((p) => p.organizationId === s.organizationId);
-    const who = whoPen ? supervisorsOfPen(db, whoPen, whoDate).map((id) => db.users.find((u) => u.id === id)?.name ?? (id.startsWith("pending:") ? `${id.slice(8)} (invitation)` : id)) : [];
-    return { members, invitations, pens, who, me: s.userId };
-  }, [whoPen, whoDate]);
+    const agencies = db.agencies.filter((a) => a.organizationId === s.organizationId);
+    const who = whoAgency ? managersOfAgency(db, whoAgency, whoDate).map((id) => db.users.find((u) => u.id === id)?.name ?? id) : [];
+    return {
+      members,
+      invitations: invitations.map((i) => ({ i, agencies: i.agencyIds.map((id) => agencies.find((a) => a.id === id)?.name ?? "").filter(Boolean) })),
+      agencies,
+      who,
+      me: s.userId,
+    };
+  }, [whoAgency, whoDate]);
   if (!data) return <PageSkeleton />;
   const origin = typeof window !== "undefined" ? window.location.origin : "";
 
@@ -123,12 +131,13 @@ export default function TeamPage() {
             <p className="p-5 text-body-md text-on-surface-variant">{t.noInvitations}</p>
           ) : (
             <ul className="divide-y divide-outline-variant">
-              {data.invitations.map((i) => (
+              {data.invitations.map(({ i, agencies }) => (
                 <li key={i.token} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5">
                   <span>
                     <span className="block font-semibold">{i.contact}</span>
                     <span className="block text-body-sm text-on-surface-variant">
                       {c.roles[i.role]} · {formatDate(i.createdAt)}
+                      {agencies.length > 0 && ` · ${agencies.join(", ")}`}
                     </span>
                   </span>
                   <Button
@@ -150,12 +159,13 @@ export default function TeamPage() {
         <Card>
           <CardHeader title={t.who} description={t.whoHint} />
           <div className="grid gap-4 p-5 sm:grid-cols-2">
-            <Field label={m.lots.pen}>
-              <Select value={whoPen} onChange={(e) => setWhoPen(e.target.value)}>
+            <Field label={t.agency}>
+              <Select value={whoAgency} onChange={(e) => setWhoAgency(e.target.value)}>
                 <option value="">—</option>
-                {data.pens.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
+                {data.agencies.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.name}
+                    {a.status !== "active" ? ` · ${o.m.agencies.status[a.status]}` : ""}
                   </option>
                 ))}
               </Select>
@@ -163,7 +173,7 @@ export default function TeamPage() {
             <Field label={t.date}>
               <Input type="date" value={whoDate} onChange={(e) => setWhoDate(e.target.value)} />
             </Field>
-            {whoPen && (
+            {whoAgency && (
               <div className="sm:col-span-2">
                 {data.who.length === 0 ? (
                   <p className="text-body-md text-on-surface-variant">{t.nobody}</p>

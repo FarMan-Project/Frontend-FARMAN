@@ -16,12 +16,13 @@ import { ExplainedMetric } from "@/components/data/ExplainedMetric";
 import { useT } from "@/lib/i18n/provider";
 import { lot } from "@/lib/i18n/messages/lot";
 import { common } from "@/lib/i18n/messages/common";
-import { useOrganizationData } from "@/lib/services/scope";
+import { useScopedData } from "@/lib/services/scope";
 import { useCommand } from "@/lib/services/useCommand";
 import { allowedTransitions, categoryForAge, proposedTransition, weightOutOfRange, ageInDays } from "@/lib/domain/rules";
 import { latestWeightG, layingRate, meanWeightG, mortalityRate } from "@/lib/domain/metrics";
 import { addDays, formatAge, formatDate, formatNumber, formatTime, todayISO } from "@/lib/format";
 import type { BatchState, JournalEntry, JournalType } from "@/lib/domain/types";
+import { findPen, parentGroupOf, pathOf } from "@/lib/domain/spaces";
 
 type Tab = "summary" | "journal" | "health" | "losses" | "costs" | "history";
 
@@ -41,12 +42,13 @@ export function LotDetail({ batchId, base }: { batchId: string; base: "/propriet
   const [cost, setCost] = useState("");
   const isOwner = base === "/proprietaire";
 
-  const data = useOrganizationData(
+  const data = useScopedData(
     (db, s) => {
       const b = db.batches.find((x) => x.id === batchId && x.organizationId === s.organizationId);
       if (!b || !s.penIds.includes(b.penId)) return null;
-      const pen = db.pens.find((p) => p.id === b.penId)!;
-      const line = db.lines.find((l) => l.id === pen.lineId)!;
+      const pen = findPen(db, b.penId)!;
+      const line = parentGroupOf(db, pen);
+      const path = pathOf(db, pen);
       const organization = db.organizations.find((x) => x.id === s.organizationId)!;
       const journal = db.journal.filter((j) => j.batchId === b.id).sort((a, z) => z.activityDate.localeCompare(a.activityDate) || z.recordedAt.localeCompare(a.recordedAt));
       const users = Object.fromEntries(db.users.map((u) => [u.id, u.name]));
@@ -57,6 +59,7 @@ export function LotDetail({ batchId, base }: { batchId: string; base: "/propriet
         b: { ...b },
         pen,
         line,
+        path,
         organization,
         breed: db.breeds.find((x) => x.id === b.breedId)?.name ?? "—",
         category: db.categories.find((x) => x.id === b.categoryId),
@@ -104,7 +107,7 @@ export function LotDetail({ batchId, base }: { batchId: string; base: "/propriet
 
   if (data === null) return <DeniedState homeHref={base === "/proprietaire" ? "/proprietaire/lots" : "/agence"} />;
   if (data === undefined || !derived) return <PageSkeleton />;
-  const { b, pen, line, organization } = data;
+  const { b, pen, line, path, organization } = data;
   const transitions = allowedTransitions(b.vocation, b.state);
 
   const fmtEntry = (j: JournalEntry) => {
@@ -154,7 +157,7 @@ export function LotDetail({ batchId, base }: { batchId: string; base: "/propriet
           <Breadcrumb
             items={[
               { label: organization.name, href: isOwner ? "/proprietaire/tableau-de-bord" : "/agence" },
-              { label: line.name, href: isOwner ? "/proprietaire/espaces" : undefined },
+              ...(line ? [{ label: line.name, href: isOwner ? "/proprietaire/espaces" : undefined }] : []),
               { label: pen.name, href: isOwner ? "/proprietaire/espaces" : `/agence/enclos/${pen.id}` },
               { label: b.code },
             ]}
@@ -264,7 +267,7 @@ export function LotDetail({ batchId, base }: { batchId: string; base: "/propriet
           <Card>
             <dl className="grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-4">
               {[
-                [m.location, `${line.name} › ${pen.name}`],
+                [m.location, path],
                 [m.category, data.category?.name ?? "—"],
                 [m.origin, m.origins[b.origin]],
                 [m.breed, data.breed],

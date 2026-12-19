@@ -14,7 +14,7 @@ beforeEach(() => {
 
 describe("seed", () => {
   it("builds a coherent organization", () => {
-    expect(db.batches.filter((b) => b.organizationId === nord()).length).toBe(6);
+    expect(db.batches.filter((b) => b.organizationId === nord()).length).toBe(7);
     expect(db.journal.length).toBeGreaterThan(500);
     for (const bal of db.balances) expect(Number.isFinite(bal.cmp)).toBe(true);
   });
@@ -59,15 +59,15 @@ describe("SY-01 commit pipeline", () => {
 
   it("refuses an install above capacity without a waiver (R5)", () => {
     const ctx = { userId: userId(DEMO_ACCOUNTS.agencyManager), organizationId: nord() };
-    const c1 = db.pens.find((p) => p.name === "Enclos C1")!;
+    const c1 = db.spaces.find((p) => p.name === "Enclos C1")!;
     const receipt = db.chickReceipts.find((c) => c.organizationId === nord())!;
     const payload = { batchId: "b-new", chickReceiptId: receipt.id, vocation: "broiler" as const, breedId: receipt.breedId, hatchDate: todayISO(), hatchEstimated: false, count: 900, penId: c1.id, name: "Test" };
     expect(commit(db, ctx, { operationId: "i1", command: { type: "batch.install", payload } }).message).toBe("capacity_exceeded");
     expect(receipt.installedBatchId).toBeUndefined();
-    const c3 = db.pens.find((p) => p.name === "Bâtiment C3")!;
+    const c3 = db.spaces.find((p) => p.name === "Bâtiment C3")!;
     const ok = commit(db, ctx, { operationId: "i2", command: { type: "batch.install", payload: { ...payload, penId: c3.id, count: 990 } } });
     expect(ok.status).toBe("confirmed");
-    expect(db.batches.find((b) => b.id === "b-new")!.code).toMatch(/^CHR-\d{4}-015$/);
+    expect(db.batches.find((b) => b.id === "b-new")!.code).toMatch(/^CHR-\d{4}-016$/);
   });
 
   it("values receipts at CMP and refuses a sale above stock (PR-05, PR-12)", () => {

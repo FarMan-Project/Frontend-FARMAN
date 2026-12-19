@@ -1,5 +1,6 @@
 import type { Alert, AlertRule, AlertSeverity, DB, Notification } from "@/lib/domain/types";
 import { penOccupancy } from "@/lib/domain/rules";
+import { findPen, pensOf } from "@/lib/domain/spaces";
 import { addDays, todayISO } from "@/lib/format";
 import { uid } from "./util";
 
@@ -17,18 +18,13 @@ interface Candidate {
 }
 
 /** Agency managers currently assigned to a pen (direct or through its line). */
-export function supervisorsOfPen(db: DB, penId: string, date = todayISO()): string[] {
-  const pen = db.pens.find((p) => p.id === penId);
+/** Responsables de l'agence d'un enclos, à une date (3.3 : le périmètre est l'agence). */
+export function managersOfPen(db: DB, penId: string, date = todayISO()): string[] {
+  const pen = findPen(db, penId);
   if (!pen) return [];
-  return db.assignments
-    .filter(
-      (a) =>
-        a.organizationId === pen.organizationId &&
-        (a.penId === penId || a.lineId === pen.lineId) &&
-        a.validFrom <= date &&
-        (!a.validTo || a.validTo >= date),
-    )
-    .map((a) => a.userId);
+  return db.responsibilities
+    .filter((r) => r.agencyId === pen.agencyId && r.validFrom <= date && (!r.validTo || r.validTo >= date) && !r.userId.startsWith("pending:"))
+    .map((r) => r.userId);
 }
 
 export function ownersOf(db: DB, organizationId: string): string[] {
@@ -48,7 +44,7 @@ export function evaluateAlerts(db: DB, organizationId: string, today = todayISO(
   const cands: Candidate[] = [];
   const batches = db.batches.filter((b) => b.organizationId === organizationId && b.state !== "closed" && b.state !== "planned");
 
-  for (const pen of db.pens.filter((p) => p.organizationId === organizationId)) {
+  for (const pen of pensOf(db, organizationId)) {
     const hosted = batches.filter((b) => b.penId === pen.id);
     if (hosted.length === 0 || pen.state === "sanitary_break") continue;
     const last = db.journal
@@ -171,7 +167,7 @@ export function evaluateAlerts(db: DB, organizationId: string, today = todayISO(
     };
     db.alerts.push(alert);
     const recipients = new Set<string>(c.severity === "critical" ? ownersOf(db, organizationId) : []);
-    if (c.penId) supervisorsOfPen(db, c.penId, today).forEach((u) => recipients.add(u));
+    if (c.penId) managersOfPen(db, c.penId, today).forEach((u) => recipients.add(u));
     for (const userId of recipients) {
       const isOwner = ownersOf(db, organizationId).includes(userId);
       pushNotification(db, {

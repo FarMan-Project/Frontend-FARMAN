@@ -14,11 +14,12 @@ import { batchStateTone } from "@/components/lots/LotDetail";
 import { useT } from "@/lib/i18n/provider";
 import { owner } from "@/lib/i18n/messages/owner";
 import { common } from "@/lib/i18n/messages/common";
-import { useOrganizationData } from "@/lib/services/scope";
+import { useScopedData } from "@/lib/services/scope";
 import { batchCosts } from "@/lib/services/selectors";
 import { ageInDays } from "@/lib/domain/rules";
 import { formatAge, formatNumber, todayISO } from "@/lib/format";
 import { VOCATIONS, type BatchState, type Vocation } from "@/lib/domain/types";
+import { findPen } from "@/lib/domain/spaces";
 
 const PAGE = 10;
 
@@ -31,14 +32,14 @@ export default function LotsPage() {
   const [voc, setVoc] = useState<Vocation | "all">("all");
   const [state, setState] = useState<BatchState | "all">("all");
   const [page, setPage] = useState(0);
-  const data = useOrganizationData((db, s) =>
+  const data = useScopedData((db, s) =>
     db.batches
       .filter((b) => b.organizationId === s.organizationId)
       .map((b) => {
         const costs = batchCosts(db, b);
         return {
           b,
-          pen: db.pens.find((p) => p.id === b.penId)?.name ?? "—",
+          pen: findPen(db, b.penId)?.name ?? "—",
           cat: db.categories.find((x) => x.id === b.categoryId)?.name ?? "—",
           result: costs.sales - costs.inputs - (costs.purchase ?? 0),
         };

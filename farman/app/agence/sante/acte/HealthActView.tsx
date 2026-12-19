@@ -9,7 +9,7 @@ import { NumberStepper } from "@/components/ui/NumberStepper";
 import { EmptyState, PageSkeleton } from "@/components/ui/States";
 import { useT } from "@/lib/i18n/provider";
 import { sup } from "@/lib/i18n/messages/supervisor";
-import { useOrganizationData } from "@/lib/services/scope";
+import { useScopedData } from "@/lib/services/scope";
 import { useCommand } from "@/lib/services/useCommand";
 import { addDays, formatDate, todayISO } from "@/lib/format";
 
@@ -26,7 +26,7 @@ export function HealthActView() {
   const [dose, setDose] = useState<number | null>(null);
   const [date, setDate] = useState(todayISO());
   const [note, setNote] = useState("");
-  const data = useOrganizationData((db, s) => ({
+  const data = useScopedData((db, s) => ({
     organization: db.organizations.find((x) => x.id === s.organizationId)!,
     batches: db.batches.filter((b) => s.penIds.includes(b.penId) && b.state !== "closed" && b.state !== "planned"),
     dues: db.healthDues.filter((d) => d.status === "expected"),

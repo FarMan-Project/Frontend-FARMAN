@@ -1,4 +1,5 @@
-import type { Batch, BatchState, Category, Pen, Unit, Vocation } from "./types";
+import type { Batch, BatchState, Category, DB, Pen, Unit, Vocation } from "./types";
+import { isPen, vocationOf } from "./spaces";
 
 /** Weighted average cost (PR-05): CMP' = (Q×CMP + q×c) / (Q+q). */
 export function nextCmp(qty: number, cmp: number, inQty: number, inCost: number): number {
@@ -103,17 +104,17 @@ export function eggsBalanced(total: number, standard: number, broken: number, do
   return total === standard + broken + downgraded;
 }
 
-/** Consistency check (PR-01 step 6): at least one line, pen and category per vocation in use. */
-export function setupChecklist(
-  lines: { vocation: Vocation; id: string; archived: boolean }[],
-  pens: { lineId: string }[],
-  categories: { vocation: Vocation; archived: boolean }[],
-) {
-  const active = lines.filter((l) => !l.archived);
-  const vocations = Array.from(new Set(active.map((l) => l.vocation)));
+/**
+ * Consistency check (PR-01 step 6): at least one line, one pen with a vocation, and a category per vocation in use.
+ * Lines and pens are spaces of the tree (3.4); a pen takes the vocation of its nearest ancestor.
+ */
+export function setupChecklist(db: Pick<DB, "spaces">, organizationId: string, categories: { vocation: Vocation; archived: boolean }[]) {
+  const spaces = db.spaces.filter((s) => s.organizationId === organizationId && s.active);
+  const pens = spaces.filter(isPen);
+  const vocations = Array.from(new Set(pens.map((p) => vocationOf(db, p)).filter((v): v is Vocation => !!v)));
   return {
-    hasLine: active.length > 0,
-    hasPen: active.some((l) => pens.some((p) => p.lineId === l.id)),
+    hasLine: spaces.some((s) => s.spaceType === "line"),
+    hasPen: vocations.length > 0,
     categoriesOk: vocations.length > 0 && vocations.every((v) => categories.some((c) => !c.archived && c.vocation === v)),
     missingCategoryFor: vocations.filter((v) => !categories.some((c) => !c.archived && c.vocation === v)),
   };
