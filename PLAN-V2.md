@@ -85,15 +85,19 @@ Après la phase 3, **trois chantiers peuvent avancer en parallèle** : élevage 
 
 **But** : figer ce sur quoi tout le reste s'appuie.
 
-- [ ] **0.1 Spécification Kernel de référence.** La spécification du 18/12/2026 est copiée dans [docs/kernel/](docs/kernel/). Écrire un script `farman/scripts/kernel-types.mjs` qui :
+- [x] **0.1 Spécification Kernel de référence.** La spécification du 18/12/2026 est copiée dans [docs/kernel/](docs/kernel/). Écrire un script `farman/scripts/kernel-types.mjs` qui :
   - extrait de la spécification les seuls groupes utilisés (auth, organizations, agencies, stock, payments, product-core, resources) ;
   - génère leurs types TypeScript dans `src/lib/kernel/types.gen.ts`, par exemple avec `openapi-typescript` en dépendance de développement.
-- [ ] **0.2 Table de correspondance.** Écrire `src/lib/kernel/routes.ts` : pour chaque commande FarMan, l'opération Kernel équivalente (méthode, chemin, schéma du corps), ou `/farman-api/...` pour ce qui relève de l'élevage. C'est le contrat que la phase 1 implémente.
-- [ ] **0.3 Référentiel des localités.** Écrire `src/lib/geo/localities.ts` : les 10 régions du Cameroun, leurs villes principales et les quartiers de Yaoundé et de Douala, chacun avec ses coordonnées. Y joindre une fonction `nearestLocality(lat, lng)` qui calcule la distance à vol d'oiseau (haversine).
-- [ ] **0.4 Référentiel des types d'activité** (D14), en données modifiables.
+- [x] **0.2 Table de correspondance.** Écrire `src/lib/kernel/routes.ts` : pour chaque commande FarMan, l'opération Kernel équivalente (méthode, chemin, schéma du corps), ou `/farman-api/...` pour ce qui relève de l'élevage. C'est le contrat que la phase 1 implémente.
+- [x] **0.3 Référentiel des localités.** Écrire `src/lib/geo/localities.ts` : les 10 régions du Cameroun, leurs villes principales et les quartiers de Yaoundé et de Douala, chacun avec ses coordonnées. Y joindre une fonction `nearestLocality(lat, lng)` qui calcule la distance à vol d'oiseau (haversine).
+- [x] **0.4 Référentiel des types d'activité** (D14), en données modifiables.
 - [ ] **0.5 Validation zootechnique** (D18). Envoyer à un zootechnicien les durées, âges et protocoles de la partie 5 du cadrage. Cette étape ne bloque que la fin de la phase 4.
+  - [x] Questionnaire prêt : [docs/validation-zootechnique.md](docs/validation-zootechnique.md).
+  - [ ] Questionnaire envoyé, puis retourné rempli.
 
 **Terminé quand** : les types générés compilent, la table de correspondance couvre toutes les commandes existantes, et `nearestLocality` est testée sur 5 points connus.
+
+**Bilan au 19/12/2026** : 0.1 à 0.4 faits. Voir `src/lib/kernel/` (types et correspondance), `src/lib/geo/` (localités) et `src/lib/domain/activityTypes.ts`. Tests ajoutés : `tests/kernel-routes.test.ts` et `tests/geo.test.ts`. Sur les 35 commandes, 8 sont couvertes directement par le Kernel, 14 partiellement (ce qui manque est noté), 13 relèvent de `/farman-api`. Il ne reste que le retour du zootechnicien (0.5).
 
 ---
 
