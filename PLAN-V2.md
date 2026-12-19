@@ -153,23 +153,32 @@ Point d'attention : le code contient environ 800 occurrences de `farm` / `Farm`.
 
 **But** : le super-admin ne crée plus d'organisation. Il valide les demandes et gère le cycle de vie.
 
-- [ ] **2.1 Inscription.** `auth.register` crée une organisation au statut `pending`, avec les champs de `CreateOrganizationRequest` (`code`, `longName`, `shortName`, `service`, `businessActorId`) et le type d'activité. Le business owner voit un écran « demande en attente », sur le modèle de `/acces-suspendu`.
-- [ ] **2.2 Cycle de vie.** Commandes `organization.approve`, `organization.reject`, `organization.suspend`, `organization.reopen` et `organization.close`, sur les chemins Kernel `/api/organizations/{id}/approve` et suivants, avec un corps `{ reason }`. Le motif est obligatoire pour toutes sauf `approve`.
+- [x] **2.1 Inscription.** `auth.register` crée une organisation au statut `pending`, avec les champs de `CreateOrganizationRequest` (`code`, `longName`, `shortName`, `service`, `businessActorId`) et le type d'activité. Le business owner voit un écran « demande en attente », sur le modèle de `/acces-suspendu`.
+- [x] **2.2 Cycle de vie.** Commandes `organization.approve`, `organization.reject`, `organization.suspend`, `organization.reopen` et `organization.close`, sur les chemins Kernel `/api/organizations/{id}/approve` et suivants, avec un corps `{ reason }`. Le motif est obligatoire pour toutes sauf `approve`.
   - Transitions permises : `pending` vers `active` ou `rejected` ; `active` vers `suspended` ; `suspended` vers `active` ou `closed` ; `rejected` vers `pending` (nouvelle soumission) ou `closed`.
   - Toute autre transition est refusée au moment de valider (R5).
-- [ ] **2.3 Nouvelle soumission.** Après un refus, le business owner corrige sa demande et la soumet à nouveau. L'historique garde chaque décision et son motif.
-- [ ] **2.4 Console du super-admin** (`/admin/organisations`) :
+- [x] **2.3 Nouvelle soumission.** Après un refus, le business owner corrige sa demande et la soumet à nouveau. L'historique garde chaque décision et son motif.
+- [x] **2.4 Console du super-admin** (`/admin/organisations`) :
   - boutons d'action sur chaque ligne : Valider, Refuser, Suspendre, Réactiver, Supprimer (fermeture, D8), Voir ;
   - une action impossible dans l'état courant reste visible, désactivée, avec sa raison ;
   - filtres par statut (en attente en premier), recherche, tri, pagination ;
   - « Supprimer » demande une confirmation renforcée : saisie du nom de l'organisation et motif.
-- [ ] **2.5 Retrait de la création par le super-admin** : supprimer la page `/admin/fermes/nouvelle` et la commande `farm.provision`.
-- [ ] **2.6 Fiche d'organisation** : métadonnées, agences, historique des décisions, mention « conformité : à venir » (D17). Jamais de données d'élevage.
-- [ ] **2.7 Notifications** : le business owner est prévenu de chaque décision, motif compris.
+- [x] **2.5 Retrait de la création par le super-admin** : supprimer la page `/admin/fermes/nouvelle` et la commande `farm.provision`.
+- [x] **2.6 Fiche d'organisation** : métadonnées, agences, historique des décisions, mention « conformité : à venir » (D17). Jamais de données d'élevage.
+- [x] **2.7 Notifications** : le business owner est prévenu de chaque décision, motif compris.
 
 **Tests** : la matrice complète des transitions (permises et refusées) ; le motif obligatoire ; une décision envoyée deux fois n'est appliquée qu'une fois ; les membres d'une organisation suspendue ou fermée perdent l'accès ; le super-admin ne reçoit aucune donnée d'élevage.
 
 **Terminé quand** : une organisation va de la demande à la validation, puis à la suspension, à la réactivation et à la fermeture, entièrement depuis la console, et le super-admin n'a plus aucun moyen de créer une organisation.
+
+**Bilan au 19/12/2026** : phase faite. 150 tests passent, dont 42 nouveaux dans `tests/organization-lifecycle.test.ts` : la matrice complète (5 décisions × 5 statuts), la nouvelle soumission, le motif, la décision rejouée, la perte d'accès, les notifications et l'absence de données d'élevage. Lint et build passent. Le parcours a été vérifié dans un navigateur : inscription, demande refusée puis soumise à nouveau, validation, suspension, réactivation, suppression bloquée sans le nom, arrivée du business owner validé.
+
+- Statuts : ceux du `governanceStatus` du Kernel (`pending`, `active`, `rejected`, `suspended`, `closed`). Les transitions sont dans une seule table, [organizationLifecycle.ts](farman/src/lib/domain/organizationLifecycle.ts), lue par le serveur (refus `transition_invalid`) et par la console (bouton désactivé, avec sa raison).
+- Organisation : `longName` (raison sociale, qui remplace le champ libre `organisation`), `service`, `businessActorId`, `activityTypeCode` et `cityId` (référentiel des localités). L'inscription demande le type d'activité, puis la région et la ville.
+- Accès : un membre d'une organisation non active est refusé (`organization_pending`, `_rejected`, `_suspended`, `_closed`), sauf pour ses commandes personnelles (profil, notifications) et, après un refus, pour la nouvelle soumission. Les écrans suivent : `/demande` pour une demande en attente ou refusée, `/acces-suspendu` pour une organisation suspendue ou fermée.
+- Données de démo : une demande en attente (FM-004, `ouest@farman.cm`), une demande refusée (FM-006, `sanaga@farman.cm`) et une organisation fermée (FM-007). `SCHEMA_VERSION` passe à 5 : les données locales sont régénérées.
+- Choix faits en route : la fermeture expire les invitations en attente ; la plateforme est notifiée à chaque demande et à chaque nouvelle soumission ; `/admin/organisations/nouvelle` redirige vers la liste.
+- Nouvelle soumission : partielle côté Kernel (`PATCH /api/organizations/{id}` existe, mais pas de transition explicite `REJECTED` vers `PENDING`). C'est noté dans `routes.ts`.
 
 ---
 

@@ -20,7 +20,6 @@ import {
   Menu,
   PackageOpen,
   PackagePlus,
-  Plus,
   RefreshCw,
   Settings2,
   ShieldCheck,
@@ -271,8 +270,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
     {
       items: [
         { href: "/admin", label: m.nav.platform, icon: <ShieldCheck />, exact: true },
-        { href: "/admin/organisations", label: m.nav.organizations, icon: <Building2 />, exclude: ["/admin/organisations/nouvelle"] },
-        { href: "/admin/organisations/nouvelle", label: m.nav.newOrganization, icon: <Plus /> },
+        { href: "/admin/organisations", label: m.nav.organizations, icon: <Building2 /> },
       ],
     },
   ];

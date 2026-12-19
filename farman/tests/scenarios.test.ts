@@ -42,9 +42,11 @@ describe("1 · Isolation (R-01)", () => {
 
 describe("2 · Onboarding (SA-02, PR-01, PR-02)", () => {
   it("registers an organization, configures it, invites an agency manager who sees pens only once assigned", () => {
-    const reg = run({ userId: null, organizationId: null }, { type: "auth.register", payload: { requestId: "req-1", name: "Awa Test", email: "awa@test.cm", phone: "", password: "motdepasse1", organizationName: "Ferme Test", country: "CM", city: "Yaoundé", language: "fr" } });
+    const reg = run({ userId: null, organizationId: null }, { type: "auth.register", payload: { requestId: "req-1", name: "Awa Test", email: "awa@test.cm", phone: "", password: "motdepasse1", organizationName: "Ferme Test", longName: "", activityTypeCode: "POULTRY_BROILER", cityId: "yaounde", language: "fr" } });
     expect(reg.status).toBe("confirmed");
     const me: Ctx = { userId: reg.message!, organizationId: reg.entityId! };
+    // v2, phase 2 : la demande est validée par la plateforme avant toute configuration.
+    run({ userId: user(DEMO_ACCOUNTS.admin), organizationId: null }, { type: "organization.approve", payload: { organizationId: me.organizationId!, reason: "" } });
 
     const line = run(me, { type: "line.save", payload: { name: "Chair 1", vocation: "broiler", description: "" } });
     const pen = run(me, { type: "pen.save", payload: { lineId: line.entityId!, name: "Enclos 1", type: "closed", capacity: 500, unit: "birds", equipment: [], state: "active" } });
@@ -176,9 +178,9 @@ describe("7 · Suspension (SA-03)", () => {
   it("blocks members while suspended and restores access on reactivation", () => {
     const admin: Ctx = { userId: user(DEMO_ACCOUNTS.admin), organizationId: null };
     const customers = db.customers.filter((c) => c.organizationId === owner.organizationId).length;
-    run(admin, { type: "organization.setStatus", payload: { organizationId: owner.organizationId!, to: "suspended", reason: "test" } });
+    run(admin, { type: "organization.suspend", payload: { organizationId: owner.organizationId!, reason: "test" } });
     expect(run(owner, { type: "customer.save", payload: { name: "X", contact: "", city: "" } }).message).toBe("organization_suspended");
-    run(admin, { type: "organization.setStatus", payload: { organizationId: owner.organizationId!, to: "active", reason: "test" } });
+    run(admin, { type: "organization.reopen", payload: { organizationId: owner.organizationId!, reason: "test" } });
     expect(run(owner, { type: "customer.save", payload: { name: "Y", contact: "", city: "" } }).status).toBe("confirmed");
     expect(db.customers.filter((c) => c.organizationId === owner.organizationId).length).toBe(customers + 1);
   });

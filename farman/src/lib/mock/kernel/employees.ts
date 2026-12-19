@@ -1,7 +1,7 @@
 // Membres et invitations (Kernel /api/employees, responsabilités opérationnelles des agences).
 import { addDays, todayISO } from "@/lib/format";
 import { uid } from "../util";
-import { refuse, membershipOf, audit, setAssignments, defaultUnits, defineHandlers } from "../core";
+import { refuse, membershipOf, audit, setAssignments, defineHandlers } from "../core";
 
 export const employeesHandlers = defineHandlers({
   "member.invite": (db, ctx, _r, _o, p) => {
@@ -58,11 +58,6 @@ export const employeesHandlers = defineHandlers({
     db.memberships.push({ id: uid("mbr"), userId: user.id, organizationId: inv!.organizationId, role: inv!.role, active: true, since: todayISO() });
     db.assignments.filter((a) => a.userId === `pending:${inv!.token}`).forEach((a) => (a.userId = user!.id));
     inv!.state = "used";
-    const organization = db.organizations.find((f) => f.id === inv!.organizationId)!;
-    if (inv!.role === "business_owner" && organization.status === "pending_owner") {
-      organization.status = "active";
-      if (!db.units.some((u) => u.organizationId === organization.id)) db.units.push(...defaultUnits(organization.id));
-    }
     return { status: "confirmed", entityId: inv!.organizationId, message: user.id };
   },
   "invitation.decline": (db, _c, _r, _o, p) => {

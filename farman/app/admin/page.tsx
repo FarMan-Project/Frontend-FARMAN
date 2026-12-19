@@ -2,12 +2,12 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { Activity, Building2, CircleCheck, Clock, Mail, PauseCircle, Plus, ShieldAlert, Sparkles } from "lucide-react";
+import { Activity, Building2, CircleCheck, Clock, ListChecks, Mail, PauseCircle, ShieldAlert, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { StatusPill } from "@/components/ui/StatusPill";
-import { OrganizationStatusPill } from "@/components/data/FarmStatusPill";
+import { OrganizationStatusPill } from "@/components/data/OrganizationStatusPill";
 import { PageSkeleton } from "@/components/ui/States";
 import { Bars } from "@/components/data/Charts";
 import { useT } from "@/lib/i18n/provider";
@@ -31,10 +31,11 @@ export default function AdminDashboard() {
     const key = dt.toISOString().slice(0, 7);
     return { date: dt.toLocaleDateString(lang === "fr" ? "fr-FR" : "en-GB", { month: "short" }), count: organizations.filter((f) => f.createdAt.slice(0, 7) === key).length };
   });
+  const pending = organizations.filter((f) => f.status === "pending").length;
   const kpis = [
     { label: d.active, value: organizations.filter((f) => f.status === "active").length, icon: <CircleCheck className="size-5" />, tone: "bg-success-container text-on-success-container" },
     { label: d.suspended, value: organizations.filter((f) => f.status === "suspended").length, icon: <PauseCircle className="size-5" />, tone: "bg-error-container text-on-error-container" },
-    { label: d.pending, value: organizations.filter((f) => f.status === "pending_owner").length, icon: <Clock className="size-5" />, tone: "bg-warning-container text-on-warning-container" },
+    { label: d.pending, value: pending, icon: <Clock className="size-5" />, tone: "bg-warning-container text-on-warning-container" },
     { label: d.recent, value: organizations.filter((f) => f.createdAt.slice(0, 10) >= since).length, icon: <Sparkles className="size-5" />, tone: "bg-primary-container text-on-primary-container" },
   ];
   const deps = [d.core, d.inventory, d.notifications];
@@ -44,8 +45,8 @@ export default function AdminDashboard() {
         title={d.title}
         description={d.lead}
         actions={
-          <Button href="/admin/organisations/nouvelle" icon={<Plus className="size-4" />}>
-            {d.newOrganization}
+          <Button href="/admin/organisations" icon={<ListChecks className="size-4" />}>
+            {d.review} ({pending})
           </Button>
         }
       />

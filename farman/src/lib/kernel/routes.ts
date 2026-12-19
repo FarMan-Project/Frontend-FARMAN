@@ -134,6 +134,11 @@ export const COMMAND_ROUTES = {
   },
 
   // ---- Organisation et équipe ----------------------------------------------------------------------
+  "organization.resubmit": {
+    coverage: "partial",
+    operations: [{ target: "kernel", method: "patch", path: ORG, body: "UpdateOrganizationRequest" }],
+    gap: "Le Kernel met à jour la demande mais n'a pas de transition explicite REJECTED → PENDING ; le serveur simulé la fait et l'inscrit à l'historique.",
+  },
   "organization.settings": {
     coverage: "partial",
     operations: [
@@ -218,18 +223,26 @@ export const COMMAND_ROUTES = {
   },
 
   // ---- Plateforme ----------------------------------------------------------------------------------
-  "organization.provision": {
+  "organization.approve": {
     coverage: "direct",
-    operations: [{ target: "kernel", method: "post", path: "/api/organizations", body: "CreateOrganizationRequest" }],
-    note: "Supprimée en phase 2 : le super-admin ne crée plus d'organisation.",
+    operations: [{ target: "kernel", method: "post", path: `${ORG}/approve`, body: "GovernanceActionRequest" }],
   },
-  "organization.setStatus": {
+  "organization.reject": {
     coverage: "direct",
-    operations: [
-      { target: "kernel", method: "post", path: `${ORG}/suspend`, body: "GovernanceActionRequest", when: "to = suspended" },
-      { target: "kernel", method: "post", path: `${ORG}/reopen`, body: "GovernanceActionRequest", when: "to = active" },
-    ],
-    note: "Remplacée en phase 2 par approve, reject, suspend, reopen et close.",
+    operations: [{ target: "kernel", method: "post", path: `${ORG}/reject`, body: "GovernanceActionRequest" }],
+  },
+  "organization.suspend": {
+    coverage: "direct",
+    operations: [{ target: "kernel", method: "post", path: `${ORG}/suspend`, body: "GovernanceActionRequest" }],
+  },
+  "organization.reopen": {
+    coverage: "direct",
+    operations: [{ target: "kernel", method: "post", path: `${ORG}/reopen`, body: "GovernanceActionRequest" }],
+  },
+  "organization.close": {
+    coverage: "direct",
+    operations: [{ target: "kernel", method: "post", path: `${ORG}/close`, body: "GovernanceActionRequest" }],
+    note: "« Supprimer » dans la console (D8) : fermeture définitive, données archivées.",
   },
 
   // ---- Public --------------------------------------------------------------------------------------

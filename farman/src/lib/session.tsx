@@ -47,6 +47,13 @@ export function defaultAgencyOf(organizationId: string | null): string | null {
   return (agencies.find((a) => a.isHeadquarter) ?? agencies[0])?.id ?? null;
 }
 
+/** Écran d'attente imposé par le statut de l'organisation (phase 2), ou null si elle est active. */
+export function statusLanding(status: Organization["status"] | undefined): string | null {
+  if (status === "pending" || status === "rejected") return "/demande";
+  if (status === "suspended" || status === "closed") return "/acces-suspendu";
+  return null;
+}
+
 /** Where a user lands after authentication (TR-01 step 4). */
 export function landingFor(userId: string, organizationId: string | null): string {
   const db = getDb();
@@ -58,7 +65,8 @@ export function landingFor(userId: string, organizationId: string | null): strin
     return "/organisation";
   }
   const organization = db.organizations.find((f) => f.id === organizationId);
-  if (organization?.status === "suspended") return "/acces-suspendu";
+  const blocked = statusLanding(organization?.status);
+  if (blocked) return blocked;
   const m = memberships.find((x) => x.organizationId === organizationId);
   if (!m) return "/organisation";
   return m.role === "business_owner" ? "/proprietaire/tableau-de-bord" : "/agence";

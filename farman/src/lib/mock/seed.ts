@@ -1,4 +1,6 @@
-import type { Batch, DB, HealthDue, Item, JournalEntry, Vocation } from "@/lib/domain/types";
+import type { Batch, DB, HealthDue, Item, JournalEntry, Organization, Vocation } from "@/lib/domain/types";
+import { TRANSITIONS } from "@/lib/domain/organizationLifecycle";
+import { CITIES } from "@/lib/geo/localities";
 import { batchCode, categoryForAge } from "@/lib/domain/rules";
 import { addDays, todayISO } from "@/lib/format";
 import { applyMovement, createHeadquarters, defaultSettings, defaultUnits, headquartersOf } from "./server";
@@ -7,7 +9,7 @@ import { rng, uid } from "./util";
 export const DEMO_PASSWORD = "farman2026";
 
 /** Version du schéma des données simulées. La changer régénère les données locales (cf. db.ts). */
-export const SCHEMA_VERSION = 4;
+export const SCHEMA_VERSION = 5;
 
 export const DEMO_ACCOUNTS = {
   admin: "admin@farman.cm",
@@ -15,6 +17,8 @@ export const DEMO_ACCOUNTS = {
   agencyManager: "superviseur@farman.cm",
   agencyManager2: "superviseur2@farman.cm",
   suspended: "est@farman.cm",
+  pending: "ouest@farman.cm",
+  rejected: "sanaga@farman.cm",
 } as const;
 
 const iso = (date: string, h = 7, m = 30) => {
@@ -294,28 +298,56 @@ export function buildSeed(today = todayISO()): DB {
   const sup1 = user("Jean-Pierre Atangana", DEMO_ACCOUNTS.agencyManager, "+237 655 44 21 08");
   const sup2 = user("Fatima Bello", DEMO_ACCOUNTS.agencyManager2, "+237 690 87 65 43");
   const est = user("Marc Essomba", DEMO_ACCOUNTS.suspended, "+237 670 00 11 22");
-  void admin;
+  const ouest = user("Clarisse Ngo Bassa", DEMO_ACCOUNTS.pending, "+237 675 30 40 50");
+  const sanaga = user("Joseph Mvondo", DEMO_ACCOUNTS.rejected, "+237 694 22 33 44");
 
   // ── Organizations ──────────────────────────────────────────────
-  const organization = (code: string, name: string, organisation: string, city: string, status: DB["organizations"][number]["status"], ownerContact: string, daysAgo: number) => {
+  // Chaque organisation suit le cycle de la phase 2 : demande (submit), puis décisions de la plateforme.
+  type Step = [action: "approve" | "reject" | "suspend" | "reopen" | "close", daysAgo: number, reason: string];
+  const organization = (
+    code: string,
+    name: string,
+    longName: string,
+    city: string,
+    activityTypeCode: string,
+    ownerContact: string,
+    businessActorId: string,
+    daysAgo: number,
+    steps: Step[] = [["approve", daysAgo - 1, ""]],
+  ) => {
     const id = uid("org");
-    const org = { id, code, name, organisation, country: "Cameroun", city, currency: "XAF" as const, language: "fr" as const, status, ownerContact, createdAt: created(daysAgo), settings: defaultSettings() };
+    const cityId = CITIES.find((c) => c.name === city)?.id;
+    const org: Organization = { id, code, name, longName, service: "FARMAN", businessActorId, activityTypeCode, country: "Cameroun", city, cityId, currency: "XAF", language: "fr", status: "pending", ownerContact, createdAt: created(daysAgo), settings: defaultSettings() };
     db.organizations.push(org);
+    db.organizationStatusChanges.push({ id: uid("osc"), organizationId: id, action: "submit", from: null, to: "pending", reason: "", at: created(daysAgo), by: businessActorId });
+    for (const [action, ago, reason] of steps) {
+      const to = TRANSITIONS[action].to;
+      db.organizationStatusChanges.push({ id: uid("osc"), organizationId: id, action, from: org.status, to, reason, at: created(ago), by: admin });
+      org.status = to;
+    }
     const agencyId = createHeadquarters(db, org, created(daysAgo)).id;
     for (const product of ["eggs_standard", "eggs_downgraded", "chicks", "broilers", "culled_hens"] as const) db.outputStock.push({ organizationId: id, agencyId, product, available: 0, blocked: 0 });
     return id;
   };
-  const nord = organization("FM-001", "Ferme Nord", "GIC Avicole de la Lékié", "Obala", "active", DEMO_ACCOUNTS.businessOwner, 190);
-  const sud = organization("FM-002", "Ferme Sud", "GIC Avicole de la Lékié", "Mbalmayo", "active", DEMO_ACCOUNTS.businessOwner, 120);
-  const fEst = organization("FM-003", "Ferme de l’Est", "Élevages Essomba", "Bertoua", "suspended", DEMO_ACCOUNTS.suspended, 150);
-  const fOuest = organization("FM-004", "Ferme des Hauts-Plateaux", "Coopérative Mifi", "Bafoussam", "pending_owner", "ouest@farman.cm", 4);
-  organization("FM-005", "Ferme du Littoral", "Avi-Littoral SARL", "Edéa", "active", "contact@avilittoral.cm", 60);
-  db.sequences.organization = 5;
+  const nord = organization("FM-001", "Ferme Nord", "GIC Avicole de la Lékié", "Obala", "MIXED", DEMO_ACCOUNTS.businessOwner, owner, 190);
+  const sud = organization("FM-002", "Ferme Sud", "GIC Avicole de la Lékié", "Mbalmayo", "POULTRY_BROILER", DEMO_ACCOUNTS.businessOwner, owner, 120);
+  const fEst = organization("FM-003", "Ferme de l’Est", "Élevages Essomba", "Bertoua", "POULTRY_LAYER", DEMO_ACCOUNTS.suspended, est, 150, [
+    ["approve", 149, ""],
+    ["suspend", 12, "Retard de régularisation administrative du contrat pilote."],
+  ]);
+  const fOuest = organization("FM-004", "Ferme des Hauts-Plateaux", "Coopérative Mifi", "Bafoussam", "POULTRY_LAYER", DEMO_ACCOUNTS.pending, ouest, 4, []);
+  organization("FM-005", "Ferme du Littoral", "Avi-Littoral SARL", "Edéa", "POULTRY_BROILER", "contact@avilittoral.cm", uid("act"), 60);
+  const fSanaga = organization("FM-006", "Porcherie de la Sanaga", "Mvondo & Fils", "Douala", "PIG", DEMO_ACCOUNTS.rejected, sanaga, 9, [
+    ["reject", 7, "La raison sociale ne correspond pas au registre de commerce joint. Corrigez-la puis soumettez à nouveau."],
+  ]);
+  organization("FM-007", "Élevage de Bonabéri", "Bonabéri Agro", "Douala", "MIXED", "bonaberi@farman.cm", uid("act"), 170, [
+    ["approve", 168, ""],
+    ["suspend", 40, "Activité interrompue depuis trois mois."],
+    ["close", 20, "Fermeture demandée par le business owner."],
+  ]);
+  db.sequences.organization = 7;
   const hq = (organizationId: string) => headquartersOf(db, organizationId)!.id;
   const nordHq = hq(nord);
-  db.organizationStatusChanges.push(
-    { id: uid("fsc"), organizationId: fEst, from: "active", to: "suspended", reason: "Retard de régularisation administrative du contrat pilote.", at: created(12), by: admin },
-  );
 
   const since = addDays(today, -180);
   db.memberships.push(
@@ -324,12 +356,13 @@ export function buildSeed(today = todayISO()): DB {
     { id: uid("mbr"), userId: sup1, organizationId: nord, role: "agency_manager", active: true, since },
     { id: uid("mbr"), userId: sup2, organizationId: nord, role: "agency_manager", active: true, since: addDays(today, -90) },
     { id: uid("mbr"), userId: est, organizationId: fEst, role: "business_owner", active: true, since: addDays(today, -150) },
+    { id: uid("mbr"), userId: ouest, organizationId: fOuest, role: "business_owner", active: true, since: addDays(today, -4) },
+    { id: uid("mbr"), userId: sanaga, organizationId: fSanaga, role: "business_owner", active: true, since: addDays(today, -9) },
   );
   db.invitations.push(
     { token: "demo-superviseur", organizationId: nord, role: "agency_manager", contact: "nouveau.superviseur@farman.cm", state: "pending", createdAt: created(1), invitedBy: owner },
     { token: "demo-expiree", organizationId: nord, role: "agency_manager", contact: "ancien@farman.cm", state: "expired", createdAt: created(40), invitedBy: owner },
     { token: "demo-utilisee", organizationId: nord, role: "agency_manager", contact: DEMO_ACCOUNTS.agencyManager2, state: "used", createdAt: created(90), invitedBy: owner },
-    { token: "inv-ouest-demo", organizationId: fOuest, role: "business_owner", contact: "ouest@farman.cm", state: "pending", createdAt: created(4), invitedBy: admin },
   );
 
   // ── Ferme Nord organisation ───────────────────────────

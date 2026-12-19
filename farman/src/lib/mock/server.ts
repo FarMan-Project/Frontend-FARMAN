@@ -7,6 +7,7 @@ import type { CommitResult, DB, Role } from "@/lib/domain/types";
 import type { Command } from "./commands";
 import { PLATFORM_COMMANDS, PUBLIC_COMMANDS, AGENCY_MANAGER_COMMANDS, USER_COMMANDS } from "./commands";
 import { evaluateAlerts } from "./alerts";
+import { ACCESS_REFUSAL } from "@/lib/domain/organizationLifecycle";
 import { hashContent } from "./util";
 import { anomaly, membershipOf, refuse, Refusal, resolveAgency, type Ctx, type Envelope, type Handlers } from "./core";
 import { authHandlers } from "./kernel/auth";
@@ -64,7 +65,10 @@ function authorize(db: DB, ctx: Ctx, type: Command["type"]): Role | null {
   if (!ctx.organizationId) refuse("forbidden");
   const organization = db.organizations.find((f) => f.id === ctx.organizationId);
   if (!organization) refuse("forbidden");
-  if (organization!.status === "suspended") refuse("organization_suspended");
+  // Une organisation non active bloque ses membres ; seules restent les commandes personnelles
+  // et, après un refus, la nouvelle soumission.
+  const blocked = ACCESS_REFUSAL[organization!.status];
+  if (blocked && !USER_COMMANDS.includes(type) && !(type === "organization.resubmit" && organization!.status === "rejected")) refuse(blocked);
   const m = membershipOf(db, user!.id, ctx.organizationId!);
   if (!m) refuse("forbidden");
   if (m!.role === "agency_manager" && !AGENCY_MANAGER_COMMANDS.includes(type)) refuse("forbidden");
