@@ -40,18 +40,18 @@ describe("seed", () => {
 
 describe("headquarters creation", () => {
   it("creates the headquarters on self-registration, located in the chosen city", () => {
-    const reg = run({ userId: null, organizationId: null }, { type: "auth.register", payload: { requestId: "r-ag", name: "Awa", email: "awa@agence.cm", phone: "", password: "motdepasse1", organizationName: "Test", country: "CM", city: "Yaoundé", language: "fr" } });
+    const reg = run({ userId: null, organizationId: null }, { type: "auth.register", payload: { requestId: "r-ag", name: "Awa", email: "awa@agence.cm", phone: "", password: "motdepasse1", organizationName: "Test", longName: "", activityTypeCode: "PIG", cityId: "yaounde", language: "fr" } });
     expect(reg.status).toBe("confirmed");
     const hq = headquartersOf(db, reg.entityId!)!;
     expect(hq).toMatchObject({ isHeadquarter: true, active: true, isPublic: false });
     expect(hq.latitude).toBeCloseTo(3.87, 1);
   });
 
-  it("creates a single headquarters on provisioning, even when the request is replayed", () => {
-    const admin: Ctx = { userId: user(DEMO_ACCOUNTS.admin), organizationId: null };
-    const payload = { requestId: "p-ag", name: "Org P", organisation: "", country: "CM", city: "Douala", language: "fr" as const, ownerContact: "p@agence.cm" };
-    const a = run(admin, { type: "organization.provision", payload });
-    const b = run(admin, { type: "organization.provision", payload });
+  it("creates a single headquarters when the registration is replayed", () => {
+    // Phase 2 : le provisionnement par la plateforme a disparu ; le rejeu porte sur l'inscription.
+    const payload = { requestId: "p-ag", name: "Paul", email: "p@agence.cm", phone: "", password: "motdepasse1", organizationName: "Org P", longName: "", activityTypeCode: "MIXED", cityId: "douala", language: "fr" as const };
+    const a = run({ userId: null, organizationId: null }, { type: "auth.register", payload });
+    const b = run({ userId: null, organizationId: null }, { type: "auth.register", payload });
     expect(b.entityId).toBe(a.entityId);
     expect(db.agencies.filter((x) => x.organizationId === a.entityId)).toHaveLength(1);
   });

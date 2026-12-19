@@ -71,6 +71,9 @@ export function ConfirmWithReason({
   confirmLabel,
   reasonLabel,
   danger,
+  reasonOptional,
+  confirmDisabled,
+  children,
 }: {
   open: boolean;
   onClose: () => void;
@@ -80,11 +83,18 @@ export function ConfirmWithReason({
   confirmLabel: string;
   reasonLabel: string;
   danger?: boolean;
+  /** Motif facultatif (une validation, par exemple). */
+  reasonOptional?: boolean;
+  /** Confirmation renforcée : bloque le bouton tant qu'une condition supplémentaire n'est pas remplie. */
+  confirmDisabled?: boolean;
+  /** Champs supplémentaires, affichés avant le motif. */
+  children?: ReactNode;
 }) {
   const { m } = useT(common);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [touched, setTouched] = useState(false);
+  const invalid = !reasonOptional && reason.trim().length < 3;
   const close = () => {
     setReason("");
     setTouched(false);
@@ -103,9 +113,10 @@ export function ConfirmWithReason({
           <Button
             variant={danger ? "danger" : "primary"}
             loading={busy}
+            disabled={confirmDisabled}
             onClick={async () => {
               setTouched(true);
-              if (reason.trim().length < 3) return;
+              if (invalid || confirmDisabled) return;
               setBusy(true);
               try {
                 await onConfirm(reason.trim());
@@ -122,7 +133,8 @@ export function ConfirmWithReason({
     >
       <div className="space-y-4">
         <div className="text-body-lg text-on-surface">{body}</div>
-        <Field label={reasonLabel} required error={touched && reason.trim().length < 3 ? m.errors.reason_required : undefined}>
+        {children}
+        <Field label={reasonLabel} required={!reasonOptional} error={touched && invalid ? m.errors.reason_required : undefined}>
           <Textarea value={reason} onChange={(e) => setReason(e.target.value)} />
         </Field>
       </div>

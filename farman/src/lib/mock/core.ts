@@ -46,7 +46,7 @@ const normalize = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, 
 
 /** Crée le siège d'une organisation : toute organisation a au moins une agence. */
 export function createHeadquarters(db: DB, organization: Organization, createdAt = new Date().toISOString()): Agency {
-  const place = CITIES.find((c) => normalize(c.name) === normalize(organization.city));
+  const place = (organization.cityId && CITIES.find((c) => c.id === organization.cityId)) || CITIES.find((c) => normalize(c.name) === normalize(organization.city));
   const agency: Agency = {
     id: uid("agc"),
     organizationId: organization.id,

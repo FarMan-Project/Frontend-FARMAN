@@ -3,13 +3,16 @@ import type { Organization } from "@/lib/domain/types";
 import { todayISO } from "@/lib/format";
 import { uid } from "../util";
 import { refuse, createHeadquarters, nextSeq, defaultSettings, defaultUnits, defineHandlers } from "../core";
+import { notifyPlatform, recordLifecycle, requestFields } from "./organizations";
 
 export const authHandlers = defineHandlers({
+  /** Crée le compte et une demande d'organisation en attente : la plateforme la valide ou la refuse (phase 2). */
   "auth.register": (db, _ctx, _r, _o, p) => {
     const dup = db.organizations.find((f) => f.requestId === p.requestId);
     if (dup) return { status: "confirmed", entityId: dup.id, message: "duplicate" };
     const email = p.email.trim().toLowerCase();
-    if (!p.name.trim() || !/.+@.+\..+/.test(email) || p.password.length < 8 || !p.organizationName.trim()) refuse("fields_required");
+    if (!p.name.trim() || !/.+@.+\..+/.test(email) || p.password.length < 8) refuse("fields_required");
+    const fields = requestFields(p);
     if (db.users.some((u) => u.email.toLowerCase() === email)) refuse("email_taken");
     const userId = uid("usr");
     const organizationId = uid("org");
@@ -19,22 +22,23 @@ export const authHandlers = defineHandlers({
     const organization: Organization = {
       id: organizationId,
       code: `FM-${String(seq + 10).padStart(3, "0")}`,
-      name: p.organizationName.trim(),
-      organisation: p.organizationName.trim(),
-      country: p.country,
-      city: p.city,
+      ...fields,
+      service: "FARMAN",
+      businessActorId: userId,
       currency: "XAF",
       language: p.language,
-      status: "active",
+      status: "pending",
       ownerContact: email,
       createdAt: now,
       settings: defaultSettings(),
       requestId: p.requestId,
     };
     db.organizations.push(organization);
+    const change = recordLifecycle(db, organization, "submit", userId, "", now);
     createHeadquarters(db, organization, now);
     db.memberships.push({ id: uid("mbr"), userId, organizationId, role: "business_owner", active: true, since: todayISO() });
     db.units.push(...defaultUnits(organizationId));
+    notifyPlatform(db, organization, change.id, false);
     return { status: "confirmed", entityId: organizationId, message: userId };
   },
 });

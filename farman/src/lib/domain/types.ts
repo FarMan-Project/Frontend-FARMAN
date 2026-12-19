@@ -1,22 +1,36 @@
 // FarMan domain model. Every organization-scoped entity carries organizationId (R1).
 // Organization > Agency (operating site) > spaces (lines, pens) > batches.
 
+import type { OrganizationAction } from "./organizationLifecycle";
+
 export type ID = string;
 export type ISODate = string; // YYYY-MM-DD
 export type ISODateTime = string;
 
 export type Role = "business_owner" | "agency_manager";
 export type PlatformRole = "superadmin" | "user";
-export type OrganizationStatus = "active" | "suspended" | "pending_owner";
+/** governanceStatus du Kernel, en minuscules. Transitions : src/lib/domain/organizationLifecycle.ts. */
+export type OrganizationStatus = "pending" | "active" | "rejected" | "suspended" | "closed";
 export type Lang = "fr" | "en";
 
+/**
+ * Organisation cliente. Champs repris de CreateOrganizationRequest (Kernel) :
+ * `name` tient lieu de `shortName`, `longName` est la raison sociale, `service` vaut toujours "FARMAN".
+ */
 export interface Organization {
   id: ID;
   code: string;
   name: string;
-  organisation: string;
+  longName: string;
+  service: "FARMAN";
+  /** Acteur métier propriétaire. Dans le serveur simulé : le compte du business owner. */
+  businessActorId: ID;
+  /** Type d'activité (DEFAULT_ACTIVITY_TYPES, décision D14). */
+  activityTypeCode: string;
   country: string;
   city: string;
+  /** Ville du référentiel des localités (src/lib/geo/localities.ts), quand elle y figure. */
+  cityId?: string;
   currency: "XAF";
   language: Lang;
   status: OrganizationStatus;
@@ -34,10 +48,13 @@ export interface OrganizationSettings {
   mortalityAlertPct: number;
 }
 
+/** Historique du cycle de vie : soumission, nouvelles soumissions et décisions de la plateforme. */
 export interface OrganizationStatusChange {
   id: ID;
   organizationId: ID;
-  from: OrganizationStatus;
+  action: OrganizationAction;
+  /** null pour la première soumission. */
+  from: OrganizationStatus | null;
   to: OrganizationStatus;
   reason: string;
   at: ISODateTime;

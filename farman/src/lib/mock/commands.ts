@@ -73,22 +73,40 @@ export type Command =
   | { type: "notification.read"; payload: { ids: string[] } }
   | { type: "alert.acknowledge"; payload: { alertId: string } }
   | { type: "profile.update"; payload: { name: string; email: string; phone: string; language: Lang } }
+  // Nouvelle soumission par le business owner après un refus (rejected → pending).
+  | { type: "organization.resubmit"; payload: OrganizationRequest & { note: string } }
   // platform
-  | {
-      type: "organization.provision";
-      payload: { requestId: string; name: string; organisation: string; country: string; city: string; language: Lang; ownerContact: string; simulateInviteFailure?: boolean };
-    }
-  | { type: "organization.setStatus"; payload: { organizationId: string; to: "active" | "suspended"; reason: string } }
+  // Décisions de la plateforme : corps GovernanceActionRequest du Kernel. Motif obligatoire sauf pour approve.
+  | { type: "organization.approve"; payload: OrganizationDecisionPayload }
+  | { type: "organization.reject"; payload: OrganizationDecisionPayload }
+  | { type: "organization.suspend"; payload: OrganizationDecisionPayload }
+  | { type: "organization.reopen"; payload: OrganizationDecisionPayload }
+  | { type: "organization.close"; payload: OrganizationDecisionPayload }
   // public
   | {
       type: "auth.register";
-      payload: { requestId: string; name: string; email: string; phone: string; password: string; organizationName: string; country: string; city: string; language: Lang };
+      payload: { requestId: string; name: string; email: string; phone: string; password: string; language: Lang } & OrganizationRequest;
     }
   | { type: "invitation.accept"; payload: { token: string; name: string; password: string } }
   | { type: "invitation.decline"; payload: { token: string } }
   | { type: "contact.submit"; payload: { kind: "contact" | "demo"; name: string; contact: string; organization: string; subject: string; message: string } };
 
 export type CommandType = Command["type"];
+
+export interface OrganizationDecisionPayload {
+  organizationId: string;
+  reason: string;
+}
+
+/** Ce que le business owner décrit dans sa demande (CreateOrganizationRequest, sans les champs techniques). */
+export interface OrganizationRequest {
+  organizationName: string;
+  /** Raison sociale ; reprend le nom si elle est vide. */
+  longName: string;
+  activityTypeCode: string;
+  /** Ville du référentiel des localités. */
+  cityId: string;
+}
 
 export interface JournalPayload {
   batchId: string;
@@ -126,6 +144,6 @@ export const AGENCY_MANAGER_COMMANDS: CommandType[] = [
   "alert.acknowledge",
   "profile.update",
 ];
-export const PLATFORM_COMMANDS: CommandType[] = ["organization.provision", "organization.setStatus"];
+export const PLATFORM_COMMANDS: CommandType[] = ["organization.approve", "organization.reject", "organization.suspend", "organization.reopen", "organization.close"];
 export const PUBLIC_COMMANDS: CommandType[] = ["auth.register", "invitation.accept", "invitation.decline", "contact.submit"];
 export const USER_COMMANDS: CommandType[] = ["notification.read", "profile.update"];

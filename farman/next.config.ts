@@ -10,6 +10,9 @@ const nextConfig: NextConfig = {
   // FarMan v2 : les adresses du MVP renvoient vers leurs nouvelles pages (organisation › agence).
   async redirects() {
     return [
+      // Phase 2 : le super-admin ne crée plus d'organisation, il valide les demandes.
+      { source: "/admin/organisations/nouvelle", destination: "/admin/organisations", permanent: false },
+      { source: "/admin/fermes/nouvelle", destination: "/admin/organisations", permanent: false },
       { source: "/superviseur", destination: "/agence", permanent: true },
       { source: "/superviseur/:path*", destination: "/agence/:path*", permanent: true },
       { source: "/admin/fermes", destination: "/admin/organisations", permanent: true },

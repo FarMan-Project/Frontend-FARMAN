@@ -14,6 +14,8 @@ import { call } from "@/lib/sync/engine";
 import { initDb } from "@/lib/mock/db";
 import { uid } from "@/lib/mock/util";
 import type { Lang } from "@/lib/domain/types";
+import { DEFAULT_ACTIVITY_TYPES, activityTypeLabel } from "@/lib/domain/activityTypes";
+import { REGIONS, citiesOfRegion, findCity, type RegionCode } from "@/lib/geo/localities";
 
 export default function RegisterPage() {
   const { m } = useT(auth);
@@ -23,13 +25,19 @@ export default function RegisterPage() {
   const router = useRouter();
   const requestId = useRef(uid("req"));
   const [step, setStep] = useState(0);
-  const [v, setV] = useState({ name: "", email: "", phone: "", password: "", organizationName: "", country: "Cameroun", city: "", language: lang as Lang, terms: false });
+  const [v, setV] = useState({ name: "", email: "", phone: "", password: "", organizationName: "", longName: "", activityTypeCode: "", region: "", cityId: "", language: lang as Lang, terms: false });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const set = (k: keyof typeof v) => (e: { target: { value: string } }) => setV((x) => ({ ...x, [k]: e.target.value }));
 
   const s1 = z.object({ name: z.string().trim().min(2, r.errors.name), email: z.string().trim().email(r.errors.email), password: z.string().min(8, r.errors.password) });
-  const s2 = z.object({ organizationName: z.string().trim().min(2, r.errors.organizationName), city: z.string().trim().min(2, r.errors.city) });
+  const s2 = z.object({
+    organizationName: z.string().trim().min(2, r.errors.organizationName),
+    activityTypeCode: z.string().min(1, r.errors.activity),
+    region: z.string().min(1, r.errors.region),
+    cityId: z.string().min(1, r.errors.city),
+  });
+  const city = findCity(v.cityId);
 
   const validate = (schema: z.ZodTypeAny) => {
     const p = schema.safeParse(v);
@@ -46,17 +54,15 @@ export default function RegisterPage() {
     try {
       await initDb();
       // Same requestId on a double click: the server returns the same organization (idempotent).
-      const res = await call({ userId: null, organizationId: null }, { type: "auth.register", payload: { requestId: requestId.current, name: v.name, email: v.email, phone: v.phone, password: v.password, organizationName: v.organizationName, country: v.country, city: v.city, language: v.language } });
+      const res = await call({ userId: null, organizationId: null }, { type: "auth.register", payload: { requestId: requestId.current, name: v.name, email: v.email, phone: v.phone, password: v.password, organizationName: v.organizationName, longName: v.longName, activityTypeCode: v.activityTypeCode, cityId: v.cityId, language: v.language } });
       if (res.status !== "confirmed") {
         setErrors({ form: res.message === "email_taken" ? r.errors.email_taken : r.errors.generic });
         if (res.message === "email_taken") setStep(0);
         return;
       }
       const userId = res.message === "duplicate" ? undefined : res.message;
-      if (userId) {
-        loginAs(userId);
-        router.push("/proprietaire/espaces?bienvenue=1");
-      }
+      // La demande est en attente : la session mène à /demande jusqu'à la décision de la plateforme.
+      if (userId) router.push(loginAs(userId));
     } catch {
       setErrors({ form: r.errors.generic });
     } finally {
@@ -93,16 +99,40 @@ export default function RegisterPage() {
             <Field label={r.organizationName} required error={errors.organizationName}>
               <Input value={v.organizationName} onChange={set("organizationName")} placeholder="Ferme des Collines" />
             </Field>
+            <Field label={r.longName} hint={r.longNameHint}>
+              <Input value={v.longName} onChange={set("longName")} />
+            </Field>
+            <Field label={r.activity} required error={errors.activityTypeCode}>
+              <Select value={v.activityTypeCode} onChange={set("activityTypeCode")}>
+                <option value="">{r.choose}</option>
+                {DEFAULT_ACTIVITY_TYPES.filter((t) => !t.archived).map((t) => (
+                  <option key={t.code} value={t.code}>
+                    {activityTypeLabel(t, lang)}
+                  </option>
+                ))}
+              </Select>
+            </Field>
             <div className="grid gap-5 sm:grid-cols-2">
-              <Field label={r.country}>
-                <Select value={v.country} onChange={set("country")}>
-                  {["Cameroun", "Gabon", "Tchad", "République centrafricaine", "Congo", "Guinée équatoriale"].map((c) => (
-                    <option key={c}>{c}</option>
+              <Field label={r.region} required error={errors.region}>
+                <Select value={v.region} onChange={(e) => setV((x) => ({ ...x, region: e.target.value, cityId: "" }))}>
+                  <option value="">{r.choose}</option>
+                  {REGIONS.map((g) => (
+                    <option key={g.code} value={g.code}>
+                      {g.name[lang]}
+                    </option>
                   ))}
                 </Select>
               </Field>
-              <Field label={r.city} required error={errors.city}>
-                <Input value={v.city} onChange={set("city")} />
+              <Field label={r.city} required error={errors.cityId}>
+                <Select value={v.cityId} onChange={set("cityId")} disabled={!v.region}>
+                  <option value="">{v.region ? r.choose : r.cityFirst}</option>
+                  {v.region &&
+                    citiesOfRegion(v.region as RegionCode).map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                </Select>
               </Field>
             </div>
             <div className="grid gap-5 sm:grid-cols-2">
@@ -129,10 +159,10 @@ export default function RegisterPage() {
                 <dd className="font-semibold">{v.email}</dd>
                 <dt className="text-on-surface-variant">{r.organizationName}</dt>
                 <dd className="font-semibold">{v.organizationName}</dd>
+                <dt className="text-on-surface-variant">{r.activity}</dt>
+                <dd className="font-semibold">{activityTypeLabel(DEFAULT_ACTIVITY_TYPES.find((t) => t.code === v.activityTypeCode) ?? { name: "", nameEn: "" }, lang)}</dd>
                 <dt className="text-on-surface-variant">{r.city}</dt>
-                <dd className="font-semibold">
-                  {v.city}, {v.country}
-                </dd>
+                <dd className="font-semibold">{city ? `${city.name}, Cameroun` : ""}</dd>
                 <dt className="text-on-surface-variant">{r.currency}</dt>
                 <dd className="font-mono font-semibold">XAF</dd>
               </dl>

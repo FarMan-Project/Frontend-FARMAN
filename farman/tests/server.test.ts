@@ -87,7 +87,7 @@ describe("SY-01 commit pipeline", () => {
 
   it("suspends an organization and blocks its members (SA-03)", () => {
     const admin = userId(DEMO_ACCOUNTS.admin);
-    commit(db, { userId: admin, organizationId: null }, { operationId: "s", command: { type: "organization.setStatus", payload: { organizationId: nord(), to: "suspended", reason: "test" } } });
+    commit(db, { userId: admin, organizationId: null }, { operationId: "s", command: { type: "organization.suspend", payload: { organizationId: nord(), reason: "test" } } });
     const owner = userId(DEMO_ACCOUNTS.businessOwner);
     const r = commit(db, { userId: owner, organizationId: nord() }, { operationId: "c", command: { type: "customer.save", payload: { name: "X", contact: "", city: "" } } });
     expect(r.message).toBe("organization_suspended");

@@ -2,7 +2,7 @@
 
 import { useEffect, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { useSession, landingFor } from "@/lib/session";
+import { useSession, landingFor, statusLanding } from "@/lib/session";
 import { DeniedState, PageSkeleton } from "@/components/ui/States";
 
 type Allowed = "business_owner" | "agency_manager" | "superadmin" | "any";
@@ -21,8 +21,8 @@ export function RouteGuard({ allow, children }: { allow: Allowed[]; children: Re
         ? `/connexion?next=${encodeURIComponent(pathname)}`
         : needsOrganization && user.platformRole !== "superadmin" && !session.organizationId
           ? "/organisation"
-          : needsOrganization && organization?.status === "suspended"
-            ? "/acces-suspendu"
+          : needsOrganization
+            ? statusLanding(organization?.status)
             : null;
 
   useEffect(() => {
