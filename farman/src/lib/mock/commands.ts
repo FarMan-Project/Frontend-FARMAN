@@ -22,6 +22,8 @@ export type Command =
       payload: {
         batchId: string;
         chickReceiptId?: string;
+        /** Part d'un plan de répartition confirmée par le responsable (4b.2). */
+        allocationId?: string;
         /** Profil d'élevage du lot (4a.5). */
         profileId: string;
         breedId: string;
@@ -36,6 +38,16 @@ export type Command =
   | { type: "batch.changeState"; payload: { batchId: string; to: BatchState; version: number } }
   | { type: "batch.reclassify"; payload: { batchId: string; categoryId: string } }
   | { type: "batch.completeCost"; payload: { batchId: string; cost: number } }
+  // Parcours du lot (4b) : répartition, mouvements, naissances, animaux identifiés, sorties, clôture.
+  | { type: "receipt.plan"; payload: { receiptId: string; parts: { agencyId: string; quantity: number }[] } }
+  | { type: "batch.transfer"; payload: { batchId: string; version: number; penId: string; activityDate: string; waiverReason?: string } }
+  | { type: "batch.split"; payload: { batchId: string; version: number; activityDate: string; parts: { penId: string; quantity: number; name?: string; waiverReason?: string }[] } }
+  | { type: "batch.merge"; payload: { targetBatchId: string; version: number; sourceBatchIds: string[]; activityDate: string; waiverReason?: string } }
+  | { type: "batch.exit"; payload: { batchId: string; kind: "slaughter" | "cull" | "death"; quantity: number; product?: OutputProduct; animalIds?: string[]; causeId?: string; activityDate: string; note?: string } }
+  | { type: "batch.close"; payload: { batchId: string; version: number; activityDate: string; sanitaryBreak: boolean } }
+  | { type: "animal.register"; payload: { batchId: string; tag: string; sex: "female" | "male"; birthDate?: string; note?: string } }
+  | { type: "batch.farrow"; payload: { batchId: string; motherAnimalId: string; bornAlive: number; stillborn: number; activityDate: string; penId?: string; name?: string; waiverReason?: string } }
+  | { type: "batch.wean"; payload: { batchIds: string[]; penId: string; activityDate: string; name?: string; waiverReason?: string } }
   // Espaces physiques (Kernel CreatePhysicalSpaceRequest) : un regroupement ou un enclos, dans l'arbre d'une agence.
   | { type: "space.save"; payload: SpacePayload }
   | { type: "category.save"; payload: { id?: string; name: string; profileId: string; minAgeDays: number; maxAgeDays: number; minWeightG?: number; maxWeightG?: number; archived?: boolean } }
@@ -198,6 +210,14 @@ export const AGENCY_MANAGER_COMMANDS: CommandType[] = [
   "batch.install",
   "batch.changeState",
   "batch.reclassify",
+  "batch.transfer",
+  "batch.split",
+  "batch.merge",
+  "batch.exit",
+  "batch.close",
+  "animal.register",
+  "batch.farrow",
+  "batch.wean",
   "notification.read",
   "alert.acknowledge",
   "profile.update",

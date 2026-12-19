@@ -13,7 +13,7 @@ import { accessibleAgencies, useSession } from "@/lib/session";
 /** Second temps de la sélection (organisation, puis agence), comme /api/auth/select-context du Kernel. */
 export default function AgencyChooserPage() {
   const { m } = useT(org);
-  const { ready, session, organization, agency, selectAgency } = useSession();
+  const { ready, session, organization, agency, role, selectAgency } = useSession();
   const router = useRouter();
   const agencies = useDb(() => (session?.organizationId ? accessibleAgencies(session.userId, session.organizationId) : []), [session?.userId, session?.organizationId]);
 
@@ -21,10 +21,12 @@ export default function AgencyChooserPage() {
     if (!ready) return;
     if (!session) router.replace("/connexion?next=/organisation");
     else if (!session.organizationId) router.replace("/organisation");
+    // Le business owner a une vue globale de l'organisation : pas de choix d'agence.
+    else if (role === "business_owner") router.replace("/proprietaire/tableau-de-bord");
     else if (agencies?.length === 1) router.replace(selectAgency(agencies[0].id));
-  }, [ready, session, agencies, router, selectAgency]);
+  }, [ready, session, role, agencies, router, selectAgency]);
 
-  if (!ready || !session?.organizationId || !agencies || agencies.length <= 1) return <Skeleton className="h-80" />;
+  if (!ready || !session?.organizationId || role === "business_owner" || !agencies || agencies.length <= 1) return <Skeleton className="h-80" />;
 
   return (
     <div>

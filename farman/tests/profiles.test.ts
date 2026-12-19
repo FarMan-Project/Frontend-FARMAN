@@ -38,8 +38,8 @@ describe("4a.1 · 4a.2 · profils livrés", () => {
   it("copies the five profiles into every organization, version 1 in the history", () => {
     for (const o of db.organizations) expect(db.profiles.filter((p) => p.organizationId === o.id).map((p) => p.key).sort()).toEqual(PROFILE_TEMPLATES.map((t) => t.key).sort());
     expect(db.profileHistory.filter((h) => h.organizationId === nord && h.version === 1)).toHaveLength(5);
-    // Ferme Nord : les quatre profils volaille servent, le porc reste désactivé.
-    expect(db.profiles.filter((p) => p.organizationId === nord && p.enabled).map((p) => p.species)).toEqual(["poultry", "poultry", "poultry", "poultry"]);
+    // Ferme Nord (activité mixte) : les quatre profils volaille et le profil porc servent (porcherie de démo, 4b).
+    expect(db.profiles.filter((p) => p.organizationId === nord && p.enabled).map((p) => p.species)).toEqual(["poultry", "poultry", "poultry", "poultry", "pig"]);
     // Une porcherie a le profil porc activé par son type d'activité.
     const sanaga = db.organizations.find((o) => o.code === "FM-006")!.id;
     expect(profile("pig_farrow_finish", sanaga).enabled).toBe(true);
@@ -79,7 +79,8 @@ describe("4a.3 · journal piloté par le profil", () => {
     expect(install("b-chair", profile("poultry_broiler").id).message).toBe("pen_profile_mismatch");
     expect(install("b-porc", pig.id).status).toBe("confirmed");
     const b = db.batches.find((x) => x.id === "b-porc")!;
-    expect(b.code).toMatch(/^PRC-\d{4}-001$/);
+    // La démo compte déjà les truies (001) et la portée de T-03 (002).
+    expect(b.code).toMatch(/^PRC-\d{4}-003$/);
     expect(b).toMatchObject({ profileId: pig.id, profileVersion: pig.version, name: "Bande Loge 1" });
     // Le protocole du profil donne les échéances encore à venir (J3 fer injectable, …).
     expect(db.healthDues.filter((d) => d.batchId === b.id).map((d) => d.ageDay)).toEqual([3, 21, 60, 120]);
@@ -92,7 +93,8 @@ describe("4a.3 · journal piloté par le profil", () => {
   it("refuses an install with a disabled profile", () => {
     const pen = db.spaces.find((s) => s.name === "Bâtiment C3")!;
     const breedId = db.breeds.find((b) => b.organizationId === nord)!.id;
-    const r = run(sup, { type: "batch.install", payload: { batchId: "b-x", profileId: profile("pig_farrow_finish").id, breedId, hatchDate: today, hatchEstimated: false, count: 10, penId: pen.id, name: "" } });
+    expect(run(owner, save(profile("poultry_broiler_breeder"), { enabled: false })).status).toBe("confirmed");
+    const r = run(sup, { type: "batch.install", payload: { batchId: "b-x", profileId: profile("poultry_broiler_breeder").id, breedId, hatchDate: today, hatchEstimated: false, count: 10, penId: pen.id, name: "" } });
     expect(r.message).toBe("profile_disabled");
   });
 });

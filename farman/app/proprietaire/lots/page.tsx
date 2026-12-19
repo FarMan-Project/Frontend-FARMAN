@@ -104,7 +104,7 @@ export default function LotsPage() {
             </span>
           )}
           columns={[
-            { key: "code", header: l.code, mobileHidden: true, cell: (r) => <span><span className="block font-mono font-semibold">{r.b.code}</span><span className="text-body-sm text-on-surface-variant">{r.b.name}</span></span> },
+            { key: "code", header: l.code, mobileHidden: true, cell: (r) => <span><span className="block whitespace-nowrap font-mono font-semibold">{r.b.code}</span><span className="text-body-sm text-on-surface-variant">{r.b.name}</span></span> },
             { key: "voc", header: m.spaces.profile, cell: (r) => (r.profile ? textIn(r.profile.name, lang) : "—") },
             { key: "age", header: l.age, cell: (r) => <span className="font-mono">{formatAge(ageInDays(r.b.hatchDate, today), lang)}</span> },
             { key: "hc", header: l.headcount, align: "right", cell: (r) => <span className="font-mono">{formatNumber(r.b.currentCount, lang)}</span> },

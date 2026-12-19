@@ -1,7 +1,7 @@
 // Pertes d'animaux, d'œufs et d'intrants (FarMan, /farman-api/losses).
 import { ownersOf, pushNotification } from "../alerts";
 import { uid } from "../util";
-import { refuse, applyMovement, outputRow, batchEvent, requireBatchInScope, withinWindow, defineHandlers } from "../core";
+import { refuse, applyMovement, outputRow, batchEvent, moveHeadcount, requireBatchInScope, withinWindow, defineHandlers } from "../core";
 
 export const lossesHandlers = defineHandlers({
   "loss.declare": (db, ctx, role, op, p) => {
@@ -17,8 +17,7 @@ export const lossesHandlers = defineHandlers({
       if (p.lossType !== "eggs_broken") {
         if (p.quantity > batch.currentCount) refuse("exceeds_headcount");
         needsConfirm = (p.quantity / Math.max(1, batch.currentCount)) * 100 > organization.settings.lossThresholdPct;
-        batch.currentCount -= p.quantity;
-        batch.version++;
+        moveHeadcount(db, ctx, batch, p.lossType === "theft" ? "theft" : "loss", -p.quantity, { activityDate: p.activityDate, sourceId: id, note: p.note });
         valued = p.quantity * ((batch.purchaseCost ?? 0) / Math.max(1, batch.initialCount));
         batchEvent(db, ctx, batch.id, "loss", `${p.quantity}`);
       } else {

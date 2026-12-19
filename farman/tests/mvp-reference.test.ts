@@ -9,28 +9,36 @@ import type { DB } from "@/lib/domain/types";
 import { ageInDays, allowedTransitions, proposedTransition, setupChecklist } from "@/lib/domain/rules";
 import { indicator } from "@/lib/domain/metrics";
 import { profileById } from "@/lib/domain/profiles";
-import { findPen } from "@/lib/domain/spaces";
+import { findPen, profileIdOf } from "@/lib/domain/spaces";
 
 // Test de référence (4a) : les résultats du MVP avicole, figés le 19/12/2026 dans
 // tests/fixtures/mvp-reference.json, doivent rester identiques une fois le journal,
-// les règles et les indicateurs pilotés par les profils d'élevage.
+// les règles et les indicateurs pilotés par les profils d'élevage. Depuis 4b, la démo compte aussi une
+// porcherie : la référence ne porte que sur la volaille (lots, enclos et alertes porcins écartés).
 const FIXTURE = path.resolve(__dirname, "fixtures/mvp-reference.json");
 const TODAY = "2026-12-19";
 
 const round = (n: number | null) => (n === null ? null : Math.round(n * 1e6) / 1e6);
+
+const isPigBatch = (db: DB, id: string) => profileById(db, db.batches.find((b) => b.id === id)?.profileId)?.species === "pig";
+const isPigPen = (db: DB, id: string) => {
+  const pen = findPen(db, id);
+  return !!pen && profileById(db, profileIdOf(db, pen))?.species === "pig";
+};
 
 function alertsOf(db: DB, organizationId: string) {
   const label = (type: string, id: string) =>
     type === "batch" ? db.batches.find((b) => b.id === id)?.code : type === "pen" ? findPen(db, id)?.name : db.items.find((i) => i.id === id)?.name;
   return db.alerts
     .filter((a) => a.organizationId === organizationId && a.status !== "resolved")
+    .filter((a) => !(a.subjectType === "batch" && isPigBatch(db, a.subjectId)) && !(a.subjectType === "pen" && isPigPen(db, a.subjectId)))
     .map((a) => `${a.rule}|${label(a.subjectType, a.subjectId)}|${a.value}|${a.threshold}|${a.severity}`)
     .sort();
 }
 
 function batchesOf(db: DB, organizationId: string) {
   return db.batches
-    .filter((b) => b.organizationId === organizationId && b.state !== "closed")
+    .filter((b) => b.organizationId === organizationId && b.state !== "closed" && !isPigBatch(db, b.id))
     .sort((a, z) => a.code.localeCompare(z.code))
     .map((b) => {
       const profile = profileById(db, b.profileId)!;

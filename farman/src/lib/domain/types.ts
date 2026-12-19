@@ -347,6 +347,24 @@ export interface ChickReceipt {
   activityDate: ISODate;
   installedBatchId?: ID;
   createdAt: ISODateTime;
+  /** Numéro du lot reçu (4b.2), attribué quand le business owner prépare un plan de répartition. */
+  code?: string;
+}
+
+/**
+ * Part d'une réception destinée à une agence (D9, 4b.2). Le responsable de l'agence la confirme
+ * en l'installant dans ses espaces ; elle devient alors un sous-lot lié à la réception.
+ */
+export interface ReceiptAllocation {
+  id: ID;
+  organizationId: ID;
+  receiptId: ID;
+  agencyId: ID;
+  quantity: number;
+  status: "planned" | "installed" | "cancelled";
+  batchId?: ID;
+  createdAt: ISODateTime;
+  createdBy: ID;
 }
 
 export type BatchState = "planned" | "installed" | "in_production" | "exiting" | "closed";
@@ -362,8 +380,13 @@ export interface Batch {
   breedId: ID;
   hatchDate: ISODate;
   hatchEstimated: boolean;
-  origin: "purchase" | "reinjection" | "opening";
+  /** Entrée du lot (4b.1) : achat, naissance interne, ou part d'un autre lot (scission, sevrage). */
+  origin: "purchase" | "reinjection" | "opening" | "birth" | "split" | "weaning";
   chickReceiptId?: ID;
+  /** Part du plan de répartition d'où vient le lot. */
+  allocationId?: ID;
+  /** Mère d'une portée (4b.4). */
+  motherAnimalId?: ID;
   initialCount: number;
   currentCount: number;
   categoryId: ID;
@@ -373,6 +396,88 @@ export interface Batch {
   installedAt: ISODate;
   version: number;
   provisional?: boolean;
+  closedAt?: ISODate;
+  /** Bilan figé à la clôture (4b.7). */
+  closing?: BatchClosing;
+}
+
+/** Bilan d'un lot clôturé : chaque terme de l'effectif, l'aliment consommé, les ventes. */
+export interface BatchClosing {
+  terms: Partial<Record<HeadcountKind, number>>;
+  feedKg: number;
+  salesTotal: number;
+  sold: number;
+  days: number;
+  closedBy: ID;
+}
+
+/**
+ * Mouvement de l'effectif d'un lot (4b.8). L'effectif est la somme de ces mouvements ;
+ * `Batch.currentCount` n'en est qu'une projection, recalculée à chaque mouvement.
+ */
+export type HeadcountKind =
+  | "entry"
+  | "birth"
+  | "split_in"
+  | "merge_in"
+  | "split_out"
+  | "merge_out"
+  | "death"
+  | "loss"
+  | "theft"
+  | "sale"
+  | "slaughter"
+  | "cull"
+  | "adjustment";
+export const HEADCOUNT_IN: HeadcountKind[] = ["entry", "birth", "split_in", "merge_in"];
+
+export interface HeadcountMovement {
+  id: ID;
+  organizationId: ID;
+  batchId: ID;
+  kind: HeadcountKind;
+  /** Signé : positif pour une entrée, négatif pour une sortie. */
+  quantity: number;
+  activityDate: ISODate;
+  /** Saisie, vente, perte ou lien de généalogie à l'origine du mouvement. */
+  sourceId?: ID;
+  /** Animaux identifiés concernés (suivi individuel). */
+  animalIds?: ID[];
+  note?: string;
+  at: ISODateTime;
+  by: ID;
+}
+
+/**
+ * Lien de généalogie (4b.9), sur le modèle `genealogy` du Kernel : une quantité passe d'un lot
+ * d'entrée (une réception ou un lot) à un lot de sortie.
+ */
+export interface LotLink {
+  id: ID;
+  organizationId: ID;
+  inputType: "receipt" | "batch";
+  inputId: ID;
+  outputBatchId: ID;
+  quantity: number;
+  kind: "allocation" | "install" | "split" | "merge" | "birth" | "weaning";
+  activityDate: ISODate;
+  at: ISODateTime;
+  by: ID;
+}
+
+/** Animal identifié (4b.5), pour les reproducteurs des profils en suivi individuel ou mixte. */
+export interface Animal {
+  id: ID;
+  organizationId: ID;
+  batchId: ID;
+  /** Numéro de boucle, unique dans l'organisation. */
+  tag: string;
+  sex: "female" | "male";
+  birthDate?: ISODate;
+  status: "present" | "dead" | "sold" | "culled" | "slaughtered";
+  enteredAt: ISODate;
+  exitedAt?: ISODate;
+  note?: string;
 }
 
 export type BatchEventType =
@@ -383,7 +488,15 @@ export type BatchEventType =
   | "sale"
   | "mortality"
   | "loss"
-  | "health_act";
+  | "health_act"
+  | "transferred"
+  | "split"
+  | "merged"
+  | "exit"
+  | "closed"
+  | "birth"
+  | "weaned"
+  | "animal";
 export interface BatchEvent {
   id: ID;
   organizationId: ID;
@@ -615,7 +728,11 @@ export interface DB {
   movements: StockMovement[];
   receipts: Receipt[];
   chickReceipts: ChickReceipt[];
+  allocations: ReceiptAllocation[];
   batches: Batch[];
+  headcount: HeadcountMovement[];
+  lotLinks: LotLink[];
+  animals: Animal[];
   batchEvents: BatchEvent[];
   journal: JournalEntry[];
   healthDues: HealthDue[];

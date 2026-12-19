@@ -29,6 +29,7 @@ import { lossesHandlers } from "./farman/losses";
 import { batchesHandlers } from "./farman/batches";
 import { referentialsHandlers } from "./farman/referentials";
 import { profilesHandlers } from "./farman/profiles";
+import { movementsHandlers } from "./farman/movements";
 import { alertActionsHandlers } from "./farman/alertActions";
 import { contactHandlers } from "./farman/contact";
 
@@ -55,6 +56,7 @@ const handlers: Handlers = {
   ...batchesHandlers,
   ...referentialsHandlers,
   ...profilesHandlers,
+  ...movementsHandlers,
   ...alertActionsHandlers,
   ...contactHandlers,
 };

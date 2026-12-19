@@ -14,7 +14,8 @@ beforeEach(() => {
 
 describe("seed", () => {
   it("builds a coherent organization", () => {
-    expect(db.batches.filter((b) => b.organizationId === nord()).length).toBe(7);
+    // Sept lots de volaille, la bande de truies et la portée de T-03 (porcherie de démo, 4b).
+    expect(db.batches.filter((b) => b.organizationId === nord()).length).toBe(9);
     expect(db.journal.length).toBeGreaterThan(500);
     for (const bal of db.balances) expect(Number.isFinite(bal.cmp)).toBe(true);
   });

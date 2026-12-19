@@ -1,5 +1,6 @@
 // Socle du serveur simulé : contexte d'appel, refus, périmètre, mouvements de stock et aides communes aux services.
-import type { Agency, Batch, CommitResult, DB, Membership, Organization, Role, StockMovement } from "@/lib/domain/types";
+import type { Agency, Batch, CommitResult, DB, HeadcountKind, HeadcountMovement, Membership, Organization, Role, StockMovement } from "@/lib/domain/types";
+import { headcountOf } from "@/lib/domain/lineage";
 import { nextCmp } from "@/lib/domain/rules";
 import { cloneDefinition, definitionOf, PROFILE_TEMPLATES, type BreedingProfile } from "@/lib/domain/profiles";
 import { addDays, todayISO } from "@/lib/format";
@@ -193,6 +194,29 @@ export function outputRow(db: DB, organizationId: string, agencyId: string, prod
     db.outputStock.push(row);
   }
   return row;
+}
+
+/**
+ * Seule écriture de l'effectif (4b.8) : ajoute un mouvement au registre, refuse un effectif négatif,
+ * puis recalcule `currentCount` à partir du registre.
+ */
+export function moveHeadcount(
+  db: DB,
+  ctx: Ctx,
+  batch: Batch,
+  kind: HeadcountKind,
+  quantity: number,
+  extra: Pick<HeadcountMovement, "activityDate"> & Partial<Pick<HeadcountMovement, "sourceId" | "animalIds" | "note">>,
+  bumpVersion = true,
+): HeadcountMovement {
+  if (!Number.isInteger(quantity) || quantity === 0) refuse("invalid_quantity");
+  const current = headcountOf(db, batch.id);
+  if (current + quantity < 0) refuse("exceeds_headcount");
+  const m: HeadcountMovement = { id: uid("hcm"), organizationId: batch.organizationId, batchId: batch.id, kind, quantity, ...extra, at: new Date().toISOString(), by: ctx.userId! };
+  db.headcount.push(m);
+  batch.currentCount = current + quantity;
+  if (bumpVersion) batch.version++;
+  return m;
 }
 
 export function batchEvent(db: DB, ctx: Ctx, batchId: string, type: DB["batchEvents"][number]["type"], detail: string) {

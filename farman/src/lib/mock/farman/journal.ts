@@ -4,7 +4,7 @@ import { eggsBalanced } from "@/lib/domain/rules";
 import { profileById } from "@/lib/domain/profiles";
 import type { JournalPayload } from "../commands";
 import { uid } from "../util";
-import { refuse, anomaly, applyMovement, addOutput, batchEvent, requireBatchInScope, withinWindow, defineHandlers, type Ctx } from "../core";
+import { refuse, anomaly, applyMovement, addOutput, batchEvent, moveHeadcount, requireBatchInScope, withinWindow, defineHandlers, type Ctx } from "../core";
 
 function recordJournal(db: DB, ctx: Ctx, role: Role, operationId: string, p: JournalPayload): CommitResult {
   const batch = requireBatchInScope(db, ctx, role, p.batchId);
@@ -69,8 +69,7 @@ function recordJournal(db: DB, ctx: Ctx, role: Role, operationId: string, p: Jou
       if (q <= 0) refuse("invalid_quantity");
       if (!p.mortalityCauseId) refuse("cause_required");
       if (q > batch.currentCount) refuse("exceeds_headcount");
-      batch.currentCount -= q;
-      batch.version++;
+      moveHeadcount(db, ctx, batch, "death", -q, { activityDate: p.activityDate, sourceId: base.id });
       db.journal.push({ ...base, mortality: q, mortalityCauseId: p.mortalityCauseId });
       batchEvent(db, ctx, batch.id, "mortality", `${q}`);
       break;

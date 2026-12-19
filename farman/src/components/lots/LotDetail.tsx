@@ -24,8 +24,10 @@ import { measureOf, profileById, textIn } from "@/lib/domain/profiles";
 import { addDays, formatAge, formatDate, formatNumber, formatTime, todayISO } from "@/lib/format";
 import type { BatchState, JournalEntry, JournalType } from "@/lib/domain/types";
 import { findPen, parentGroupOf, pathOf } from "@/lib/domain/spaces";
+import { journey } from "@/lib/i18n/messages/journey";
+import { BatchAnimals, BatchHeadcount, BatchTrace } from "./BatchJourney";
 
-type Tab = "summary" | "journal" | "health" | "losses" | "costs" | "history";
+type Tab = "summary" | "headcount" | "journal" | "health" | "losses" | "trace" | "animals" | "costs" | "history";
 
 export function batchStateTone(s: BatchState): Tone {
   return s === "in_production" ? "success" : s === "installed" ? "info" : s === "exiting" ? "warning" : s === "planned" ? "pending" : "neutral";
@@ -34,6 +36,7 @@ export function batchStateTone(s: BatchState): Tone {
 export function LotDetail({ batchId, base }: { batchId: string; base: "/proprietaire" | "/agence" }) {
   const { m, f, lang } = useT(lot);
   const c = useT(common).m;
+  const jm = useT(journey).m;
   const { run, busy } = useCommand();
   const [tab, setTab] = useState<Tab>("summary");
   const [jType, setJType] = useState<string>("all");
@@ -169,9 +172,12 @@ export function LotDetail({ batchId, base }: { batchId: string; base: "/propriet
 
   const tabs: { value: Tab; label: string; count?: number }[] = [
     { value: "summary", label: m.tabs.summary },
+    { value: "headcount", label: jm.tabs.headcount },
     { value: "journal", label: m.tabs.journal, count: data.journal.length },
     { value: "health", label: m.tabs.health, count: data.acts.length },
     { value: "losses", label: m.tabs.losses, count: data.losses.length },
+    { value: "trace", label: jm.tabs.trace },
+    ...(profile && profile.tracking !== "collective" ? [{ value: "animals" as Tab, label: jm.tabs.animals }] : []),
     ...(isOwner ? [{ value: "costs" as Tab, label: m.tabs.costs }] : []),
     { value: "history", label: m.tabs.history },
   ];
@@ -209,9 +215,11 @@ export function LotDetail({ batchId, base }: { batchId: string; base: "/propriet
                 {m.changeState}
               </Button>
             )}
-            <Button variant="secondary" onClick={() => (setToCat(derived.suggestedCat?.id ?? b.categoryId), setModal("class"))}>
-              {m.reclassify}
-            </Button>
+            {b.state !== "closed" && (
+              <Button variant="secondary" onClick={() => (setToCat(derived.suggestedCat?.id ?? b.categoryId), setModal("class"))}>
+                {m.reclassify}
+              </Button>
+            )}
             {isOwner && b.purchaseCost === null && <Button onClick={() => setModal("cost")}>{m.completeCost}</Button>}
           </>
         }
@@ -249,7 +257,7 @@ export function LotDetail({ batchId, base }: { batchId: string; base: "/propriet
       {tab === "summary" && (
         <div className="space-y-6">
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <ExplainedMetric label={m.headcount} icon={<Users className="size-4" />} tone="navy" value={formatNumber(b.currentCount, lang)} detail={f(m.initial, { n: formatNumber(b.initialCount, lang) })} explanation={explain("initial − mortalité − pertes − sorties", "Journal, pertes, ventes")} />
+            <ExplainedMetric label={m.headcount} icon={<Users className="size-4" />} tone="navy" value={formatNumber(b.currentCount, lang)} detail={f(m.initial, { n: formatNumber(b.initialCount, lang) })} explanation={explain(jm.headcount.formula, jm.headcount.source)} />
             <ExplainedMetric label={m.age} icon={<Activity className="size-4" />} tone="sage" value={formatAge(derived.age, lang)} detail={`${derived.age} ${c.units.days} · ${data.category?.name ?? "—"}`} explanation={explain("date du jour − date d’éclosion", "Fiche du lot")} />
             <ExplainedMetric label={m.mortality} icon={<Skull className="size-4" />} tone="error" value={derived.mort === null ? null : formatNumber(derived.mort, lang, 2)} unit="%" explanation={explain("morts du journal / effectif initial × 100", "Déclarations de mortalité")} />
             {lays ? (
@@ -326,6 +334,10 @@ export function LotDetail({ batchId, base }: { batchId: string; base: "/propriet
           </Card>
         </div>
       )}
+
+      {tab === "headcount" && <BatchHeadcount batchId={b.id} base={base} />}
+      {tab === "trace" && <BatchTrace batchId={b.id} base={base} />}
+      {tab === "animals" && <BatchAnimals batchId={b.id} />}
 
       {tab === "journal" && (
         <Card>

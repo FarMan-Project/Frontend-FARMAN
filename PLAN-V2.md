@@ -279,15 +279,51 @@ Point d'attention : le code contient environ 800 occurrences de `farm` / `Farm`.
 
 ### 4b. Parcours du lot
 
-- [ ] **4b.1 Entrée** : par achat (réception) ou par naissance interne. Le lot garde son origine.
-- [ ] **4b.2 Répartition entre agences** (D9) : le business owner reçoit un lot au niveau de l'organisation et prépare un plan de répartition. Chaque responsable confirme sa part et l'installe dans ses espaces, avec un contrôle de capacité au moment de valider (R5). Chaque part devient un **sous-lot** lié à son lot d'origine. La réception directe dans une agence reste possible.
-- [ ] **4b.3 Mouvements** : transfert d'espace ou d'agence, scission, fusion, reclassement, chacun tracé comme un événement.
-- [ ] **4b.4 Naissances (porc)** : une mise bas crée un lot de porcelets lié à la truie. Le sevrage peut regrouper plusieurs portées en une bande.
-- [ ] **4b.5 Suivi individuel** : un `Animal` a un numéro de boucle et appartient à un lot. Il sert aux reproducteurs (profils en suivi individuel ou mixte).
-- [ ] **4b.6 Sorties** : vente, abattage, réforme, mort, vol, perte. Une sortie de vente rejoint le stock de sortie ou la vente.
-- [ ] **4b.7 Clôture** : effectif nul, bilan figé, vide sanitaire de l'espace.
-- [ ] **4b.8 Effectif calculé** : l'effectif est la somme des événements (initial + naissances + entrées − sorties − morts − pertes − ventes), et non plus une valeur stockée. Chaque terme est consultable.
-- [ ] **4b.9 Traçabilité** : remonter d'un sous-lot jusqu'à la réception, ou descendre d'une réception jusqu'à toutes ses parts et leurs ventes, sur le modèle `lots` / `genealogy` / `trace-forward` / `trace-backward` du Kernel. La filiation existante (SU-06) en est le point de départ.
+- [x] **4b.1 Entrée** : par achat (réception) ou par naissance interne. Le lot garde son origine.
+- [x] **4b.2 Répartition entre agences** (D9) : le business owner reçoit un lot au niveau de l'organisation et prépare un plan de répartition. Chaque responsable confirme sa part et l'installe dans ses espaces, avec un contrôle de capacité au moment de valider (R5). Chaque part devient un **sous-lot** lié à son lot d'origine. La réception directe dans une agence reste possible.
+- [x] **4b.3 Mouvements** : transfert d'espace ou d'agence, scission, fusion, reclassement, chacun tracé comme un événement.
+- [x] **4b.4 Naissances (porc)** : une mise bas crée un lot de porcelets lié à la truie. Le sevrage peut regrouper plusieurs portées en une bande.
+- [x] **4b.5 Suivi individuel** : un `Animal` a un numéro de boucle et appartient à un lot. Il sert aux reproducteurs (profils en suivi individuel ou mixte).
+- [x] **4b.6 Sorties** : vente, abattage, réforme, mort, vol, perte. Une sortie de vente rejoint le stock de sortie ou la vente.
+- [x] **4b.7 Clôture** : effectif nul, bilan figé, vide sanitaire de l'espace.
+- [x] **4b.8 Effectif calculé** : l'effectif est la somme des événements (initial + naissances + entrées − sorties − morts − pertes − ventes), et non plus une valeur stockée. Chaque terme est consultable.
+- [x] **4b.9 Traçabilité** : remonter d'un sous-lot jusqu'à la réception, ou descendre d'une réception jusqu'à toutes ses parts et leurs ventes, sur le modèle `lots` / `genealogy` / `trace-forward` / `trace-backward` du Kernel. La filiation existante (SU-06) en est le point de départ.
+
+
+**Bilan 4b au 19/12/2026** : sous-phase faite. 221 tests passent, dont 11 nouveaux dans `tests/lineage.test.ts`. Le test de référence volaille de 4a passe sans que sa fixture ait été régénérée. Lint, tsc et build passent. Les deux parcours « Terminé quand » ont été vérifiés dans un navigateur, sur ordinateur (1 400 px) et sur téléphone (390 px) :
+
+- **poussins** : le business owner répartit 1 000 poussins (600 au siège, 400 au site de Soa). Chaque responsable installe sa part ; la capacité est contrôlée et Fatima n'a que la part de Soa. Le business owner scinde 150 sujets du siège vers Soa, puis vend 100 sujets de la part de Soa. La traçabilité descend de la réception jusqu'aux sous-lots et à la vente ;
+- **porcelets** : mise bas de T-01 dans l'onglet Animaux, puis la fiche santé de la portée de T-03 (fer reçu, mycoplasme dû). Sevrage des deux portées en une bande au post-sevrage, transfert en engraissement, vente de 15 porcs charcutiers par le business owner, abattage des 6 restants. Clôture avec vide sanitaire et bilan figé ; la traçabilité remonte jusqu'à la bande des truies.
+
+Ce qui a été fait :
+
+- Registre de l'effectif (4b.8) : chaque variation est un mouvement de `db.headcount`, signé : entrée, naissances, reçus et partis par scission ou fusion, morts, pertes, vols, ventes, abattages, réformes, ajustements. Le journal (mortalité), les pertes, les ventes et les mouvements du lot l'alimentent. Seul `moveHeadcount` (core.ts) écrit dans le registre : il refuse une quantité non entière (`invalid_quantity`) ou un résultat négatif (`exceeds_headcount`). Lib : `src/lib/domain/lineage.ts` (`headcountOf`, `headcountTerms`). Fiche du lot : onglet **Effectif** (termes, total, liste des mouvements, actions du parcours).
+- Répartition (4b.2, D9) : `receipt.plan` (business owner seul). La réception reçoit un numéro de lot (`CHR-2026-016`) et des parts par agence (`db.allocations`) ; les responsables sont prévenus. Le plan est refusé dans un dépôt (`depot_no_pens`) et au-delà de la quantité reçue (`exceeds_received`), en comptant les parts déjà installées. Il se refait tant que les parts ne sont pas installées. Chaque responsable installe sa part avec `batch.install` + `allocationId`. Les contrôles portent sur la capacité (R5), l'agence de la part (`allocation_other_agency`) et une part déjà prise (`allocation_unavailable`). Les sous-lots sont numérotés dans l'ordre d'installation (`CHR-2026-016-1`, `-2`). Une réception répartie ne s'installe plus directement (`receipt_planned`) ; une réception sans plan s'installe comme avant. Écrans : bouton « Répartir entre agences » et état des parts dans Stocks › Réception ; bloc « Parts à installer » dans l'installation du responsable.
+- Mouvements (4b.3) :
+  - `batch.transfer` : lot entier, même agence ou autre, sans changer l'effectif ;
+  - `batch.split` : chaque part devient un sous-lot `code-n`, avec le coût d'achat au prorata ; une part unique vaut transfert partiel ;
+  - `batch.merge` : même profil exigé (`profile_mismatch`), lots sources clôturés.
+  Le reclassement existait déjà. Chaque mouvement est un événement de l'historique.
+- Naissances (4b.4) : `batch.farrow` crée une portée (origine `birth`, coût 0, `motherAnimalId`), avec le protocole sanitaire du profil. `batch.wean` regroupe une ou plusieurs portées en une bande ; sa date de naissance est la moyenne pondérée, marquée estimée si les dates diffèrent, et les portées sont clôturées. Les deux exigent l'événement dans le profil (`event_not_in_profile`).
+- Suivi individuel (4b.5) : `Animal` (`db.animals`) avec numéro de boucle unique dans l'organisation (mis en majuscules), sexe et statut. `animal.register` refuse les profils en suivi collectif (`tracking_collective`) et ne dépasse pas l'effectif. Onglet **Animaux** pour les profils en suivi individuel ou mixte, avec « Mise bas » par truie présente.
+- Sorties (4b.6) : `batch.exit` couvre l'abattage et la réforme, qui alimentent le stock de sortie avec un produit du profil (`invalid_product`), et la mort, qui demande une cause et entre aussi au journal. On peut désigner les animaux identifiés concernés (`invalid_animals`). Ventes, vols et pertes gardent leurs écrans ; une vente sur un lot clôturé est refusée (`already_closed`).
+- Clôture (4b.7) : `batch.close` à effectif nul seulement (`headcount_not_zero`). Le bilan est figé (`batch.closing` : termes, aliment, ventes, vendus, durée) et les actes encore attendus passent « reportés ». Vide sanitaire de l'espace au choix, s'il n'y reste aucun lot. Le montant des ventes du bilan est masqué aux responsables (R4).
+- Traçabilité (4b.9) : liens de généalogie `db.lotLinks` (réception → part, lot → sous-lot, fusion, naissance, sevrage). `traceBackward` et `traceForward`, sur le modèle du Kernel. Onglet **Traçabilité** : à gauche on remonte jusqu'à la réception ou la mère, à droite on descend de l'origine vers toutes les parts, leurs effectifs et leurs ventes.
+- Kernel : 9 commandes ajoutées à `routes.ts`. `receipt.plan`, `batch.split`, `batch.merge`, `batch.farrow` et `batch.wean` sont partielles : `traceability/lots` et `traceability/genealogy` du Kernel, avec l'écart documenté (pas de plan de répartition, `productionOrderId` exigé).
+- Données de démo (`SCHEMA_VERSION` 8) : chaque lot a son registre d'effectif, et les effectifs volaille sont identiques. La Ferme Nord active le profil porc et a une porcherie au siège (Maternité, Post-sevrage, Engraissement) :
+  - la bande de six truies identifiées T-01 à T-06 (PRC-2026-001) ;
+  - la portée de T-03 (PRC-2026-002), née il y a 20 jours, avec 12 nés vivants et un écrasé ;
+  - son journal, ses stocks d'aliment et de produits vétérinaires, ses stades et races (Large White, Landrace).
+  La réception de 1 000 poussins reste à répartir pour la démonstration.
+- Hors plan, à la demande du porteur du projet : le business owner n'a plus de page de choix d'agence ni de « Changer d'agence ». Il arrive directement sur le tableau de bord, avec la vue de toute l'organisation, et `/organisation/agence` le renvoie au tableau de bord. Techniquement, son contexte reste le siège, comme un appel au Kernel sans `X-Agency-Id`. Le choix d'agence reste pour les responsables qui dirigent plusieurs agences.
+
+Écarts et choix à connaître :
+
+- **4b.8** `batch.currentCount` reste dans le modèle, mais comme une projection du registre : seul `moveHeadcount` l'écrit, et un test vérifie pour chaque lot qu'il égale la somme des mouvements. Les écrans et les indicateurs existants continuent de le lire. Dans la démo, les pertes antérieures au suivi sont regroupées en un ajustement daté de l'installation. À l'installation, l'écart entre la quantité reçue et l'effectif installé (morts ou manquants au déballage) devient aussi un ajustement, pour que chaque réception reste entièrement justifiée.
+- **4b.2** La réception elle-même sert de lot d'origine : elle prend le numéro de lot au premier plan, et ses parts en sont les sous-lots. Un transfert partiel est une scission en une part.
+- **4b.4** Une portée est reliée au lot des truies par un lien « naissance ». L'invariant « sous-lots + sorties = lot d'origine » exclut ces liens : une portée n'est pas une part de la truie. L'invariant est testé sur 150 mouvements aléatoires (mortalité, ventes, scissions, fusions, réformes), avec des quantités parfois supérieures à l'effectif.
+- **Test de référence** : il ne porte plus que sur la volaille. Les lots, enclos et alertes porcins de la nouvelle démo en sont écartés, sans régénérer la fixture.
+- **Santé** : la fiche du lot montre les soins reçus et dus calculés par âge, comme en 4a. Les délais après un événement (fer 3 jours après la mise bas) et le test du calcul des échéances porc relèvent de 4c.
 
 ### 4c. Santé
 
