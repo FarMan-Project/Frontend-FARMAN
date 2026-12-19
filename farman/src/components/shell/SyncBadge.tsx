@@ -10,13 +10,14 @@ import { common } from "@/lib/i18n/messages/common";
 import { useSession } from "@/lib/session";
 import { flush } from "@/lib/sync/engine";
 import { setForcedOffline, useForcedOffline, useOnline } from "@/lib/sync/network";
-import { getPartition, partitionKey, useQueueRev } from "@/lib/sync/queue";
+import { getPartition, partitionOf, useQueueRev } from "@/lib/sync/queue";
 
 export function useSyncState() {
   const { ctx } = useSession();
   useQueueRev();
   const online = useOnline();
-  const part = ctx.farmId && ctx.userId ? getPartition(partitionKey(ctx.farmId, ctx.userId)) : { ops: [] as ReturnType<typeof getPartition>["ops"], lastSuccess: undefined, preparedAt: undefined };
+  const key = partitionOf(ctx);
+  const part = key ? getPartition(key) : { ops: [] as ReturnType<typeof getPartition>["ops"], lastSuccess: undefined, preparedAt: undefined };
   const pending = part.ops.filter((o) => o.status === "pending" || o.status === "sending").length;
   const sending = part.ops.some((o) => o.status === "sending");
   const problems = part.ops.filter((o) => o.status === "conflict" || o.status === "rejected").length;

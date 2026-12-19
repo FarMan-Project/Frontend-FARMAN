@@ -6,15 +6,15 @@ import { todayISO } from "@/lib/format";
 
 let db: DB;
 const userId = (email: string) => db.users.find((u) => u.email === email)!.id;
-const nord = () => db.farms.find((f) => f.code === "FM-001")!.id;
+const nord = () => db.organizations.find((f) => f.code === "FM-001")!.id;
 
 beforeEach(() => {
   db = buildSeed();
 });
 
 describe("seed", () => {
-  it("builds a coherent farm", () => {
-    expect(db.batches.filter((b) => b.farmId === nord()).length).toBe(6);
+  it("builds a coherent organization", () => {
+    expect(db.batches.filter((b) => b.organizationId === nord()).length).toBe(6);
     expect(db.journal.length).toBeGreaterThan(500);
     for (const bal of db.balances) expect(Number.isFinite(bal.cmp)).toBe(true);
   });
@@ -22,9 +22,9 @@ describe("seed", () => {
 
 describe("SY-01 commit pipeline", () => {
   it("is idempotent on operationId and flags a reused id with different content (R2)", () => {
-    const ctx = { userId: userId(DEMO_ACCOUNTS.supervisor), farmId: nord() };
-    const batch = db.batches.find((b) => b.code.startsWith("PON") && scopePenIds(db, ctx.userId, ctx.farmId).includes(b.penId))!;
-    const cmd = { type: "journal.record" as const, payload: { batchId: batch.id, penId: batch.penId, type: "mortality" as const, activityDate: todayISO(), mortality: 2, mortalityCauseId: db.lossCauses.find((c) => c.farmId === nord())!.id } };
+    const ctx = { userId: userId(DEMO_ACCOUNTS.agencyManager), organizationId: nord() };
+    const batch = db.batches.find((b) => b.code.startsWith("PON") && scopePenIds(db, ctx.userId, ctx.organizationId).includes(b.penId))!;
+    const cmd = { type: "journal.record" as const, payload: { batchId: batch.id, penId: batch.penId, type: "mortality" as const, activityDate: todayISO(), mortality: 2, mortalityCauseId: db.lossCauses.find((c) => c.organizationId === nord())!.id } };
     const before = batch.currentCount;
     const r1 = commit(db, ctx, { operationId: "op-1", command: cmd });
     const r2 = commit(db, ctx, { operationId: "op-1", command: cmd });
@@ -35,21 +35,21 @@ describe("SY-01 commit pipeline", () => {
     expect(r3.status).toBe("conflict");
   });
 
-  it("refuses a supervisor outside their pens and a super-admin on farm data (R1)", () => {
-    const sup = userId(DEMO_ACCOUNTS.supervisor);
+  it("refuses an agency manager outside their pens and a super-admin on farming data (R1)", () => {
+    const sup = userId(DEMO_ACCOUNTS.agencyManager);
     const scope = scopePenIds(db, sup, nord());
-    const outside = db.batches.find((b) => b.farmId === nord() && !scope.includes(b.penId))!;
-    const r = commit(db, { userId: sup, farmId: nord() }, { operationId: "x", command: { type: "journal.record", payload: { batchId: outside.id, penId: outside.penId, type: "observation", activityDate: todayISO(), note: "test" } } });
+    const outside = db.batches.find((b) => b.organizationId === nord() && !scope.includes(b.penId))!;
+    const r = commit(db, { userId: sup, organizationId: nord() }, { operationId: "x", command: { type: "journal.record", payload: { batchId: outside.id, penId: outside.penId, type: "observation", activityDate: todayISO(), note: "test" } } });
     expect(r).toMatchObject({ status: "rejected", message: "forbidden" });
     const admin = userId(DEMO_ACCOUNTS.admin);
-    const r2 = commit(db, { userId: admin, farmId: nord() }, { operationId: "y", command: { type: "customer.save", payload: { name: "X", contact: "", city: "" } } });
+    const r2 = commit(db, { userId: admin, organizationId: nord() }, { operationId: "y", command: { type: "customer.save", payload: { name: "X", contact: "", city: "" } } });
     expect(r2.message).toBe("forbidden");
   });
 
   it("records a field fact even when stock is insufficient and opens an anomaly (TR-04)", () => {
-    const ctx = { userId: userId(DEMO_ACCOUNTS.supervisor), farmId: nord() };
-    const batch = db.batches.find((b) => b.code.startsWith("PON") && scopePenIds(db, ctx.userId, ctx.farmId).includes(b.penId))!;
-    const feed = db.items.find((i) => i.farmId === nord() && i.name === "Aliment ponte")!;
+    const ctx = { userId: userId(DEMO_ACCOUNTS.agencyManager), organizationId: nord() };
+    const batch = db.batches.find((b) => b.code.startsWith("PON") && scopePenIds(db, ctx.userId, ctx.organizationId).includes(b.penId))!;
+    const feed = db.items.find((i) => i.organizationId === nord() && i.name === "Aliment ponte")!;
     const bal = db.balances.find((b) => b.itemId === feed.id)!;
     const r = commit(db, ctx, { operationId: "feed-1", command: { type: "journal.record", payload: { batchId: batch.id, penId: batch.penId, type: "feed", activityDate: todayISO(), feedItemId: feed.id, feedKg: bal.quantity + 30 } } });
     expect(r.status).toBe("confirmed");
@@ -58,9 +58,9 @@ describe("SY-01 commit pipeline", () => {
   });
 
   it("refuses an install above capacity without a waiver (R5)", () => {
-    const ctx = { userId: userId(DEMO_ACCOUNTS.supervisor), farmId: nord() };
+    const ctx = { userId: userId(DEMO_ACCOUNTS.agencyManager), organizationId: nord() };
     const c1 = db.pens.find((p) => p.name === "Enclos C1")!;
-    const receipt = db.chickReceipts.find((c) => c.farmId === nord())!;
+    const receipt = db.chickReceipts.find((c) => c.organizationId === nord())!;
     const payload = { batchId: "b-new", chickReceiptId: receipt.id, vocation: "broiler" as const, breedId: receipt.breedId, hatchDate: todayISO(), hatchEstimated: false, count: 900, penId: c1.id, name: "Test" };
     expect(commit(db, ctx, { operationId: "i1", command: { type: "batch.install", payload } }).message).toBe("capacity_exceeded");
     expect(receipt.installedBatchId).toBeUndefined();
@@ -71,25 +71,25 @@ describe("SY-01 commit pipeline", () => {
   });
 
   it("values receipts at CMP and refuses a sale above stock (PR-05, PR-12)", () => {
-    const ctx = { userId: userId(DEMO_ACCOUNTS.owner), farmId: nord() };
+    const ctx = { userId: userId(DEMO_ACCOUNTS.businessOwner), organizationId: nord() };
     const r = commit(db, ctx, { operationId: "it", command: { type: "item.save", payload: { name: "Maïs grain", category: "feed", unit: "kg", alertThreshold: 0 } } });
-    const sup = db.suppliers.find((s) => s.farmId === nord())!.id;
+    const sup = db.suppliers.find((s) => s.organizationId === nord())!.id;
     const base = { itemId: r.entityId!, supplierId: sup, donation: false, activityDate: todayISO() };
     commit(db, ctx, { operationId: "r1", command: { type: "receipt.create", payload: { ...base, quantity: 50, unitCost: 400 } } });
     commit(db, ctx, { operationId: "r2", command: { type: "receipt.create", payload: { ...base, quantity: 50, unitCost: 500 } } });
     expect(db.balances.find((b) => b.itemId === r.entityId)).toMatchObject({ quantity: 100, cmp: 450 });
     expect(commit(db, ctx, { operationId: "r3", command: { type: "receipt.create", payload: { ...base, quantity: 5, unitCost: null } } }).message).toBe("cost_required");
-    const eggs = db.outputStock.find((o) => o.farmId === nord() && o.product === "eggs_standard")!;
-    const cust = db.customers.find((c) => c.farmId === nord())!.id;
+    const eggs = db.outputStock.find((o) => o.organizationId === nord() && o.product === "eggs_standard")!;
+    const cust = db.customers.find((c) => c.organizationId === nord())!.id;
     const sale = commit(db, ctx, { operationId: "s1", command: { type: "sale.create", payload: { customerId: cust, source: "output_stock", product: "eggs_standard", quantity: eggs.available + 1, unitPrice: 80, activityDate: todayISO() } } });
     expect(sale.message).toBe("insufficient_stock");
   });
 
-  it("suspends a farm and blocks its members (SA-03)", () => {
+  it("suspends an organization and blocks its members (SA-03)", () => {
     const admin = userId(DEMO_ACCOUNTS.admin);
-    commit(db, { userId: admin, farmId: null }, { operationId: "s", command: { type: "farm.setStatus", payload: { farmId: nord(), to: "suspended", reason: "test" } } });
-    const owner = userId(DEMO_ACCOUNTS.owner);
-    const r = commit(db, { userId: owner, farmId: nord() }, { operationId: "c", command: { type: "customer.save", payload: { name: "X", contact: "", city: "" } } });
-    expect(r.message).toBe("farm_suspended");
+    commit(db, { userId: admin, organizationId: null }, { operationId: "s", command: { type: "organization.setStatus", payload: { organizationId: nord(), to: "suspended", reason: "test" } } });
+    const owner = userId(DEMO_ACCOUNTS.businessOwner);
+    const r = commit(db, { userId: owner, organizationId: nord() }, { operationId: "c", command: { type: "customer.save", payload: { name: "X", contact: "", city: "" } } });
+    expect(r.message).toBe("organization_suspended");
   });
 });

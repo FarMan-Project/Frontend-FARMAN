@@ -14,10 +14,10 @@ vi.mock("@/lib/mock/util", async (importOriginal) => ({
 
 import { getDb, initDb, resetDb } from "@/lib/mock/db";
 import { DEMO_ACCOUNTS } from "@/lib/mock/seed";
-import { scopePenIds, type Ctx } from "@/lib/mock/server";
+import { headquartersOf, scopePenIds, type Ctx } from "@/lib/mock/server";
 import type { Command } from "@/lib/mock/commands";
 import { flush, OfflineError, submit } from "@/lib/sync/engine";
-import { getPartition, loadPartition, lockPartition, partitionKey, updateOp } from "@/lib/sync/queue";
+import { getPartition, loadPartition, lockPartition, partitionKey, queueStorageKey, updateOp } from "@/lib/sync/queue";
 import { todayISO } from "@/lib/format";
 
 let ctx: Ctx;
@@ -26,8 +26,8 @@ const tick = () => new Promise((r) => setTimeout(r, 30));
 
 function batchInScope() {
   const db = getDb();
-  const pens = scopePenIds(db, ctx.userId!, ctx.farmId!);
-  return db.batches.find((b) => b.farmId === ctx.farmId && pens.includes(b.penId) && b.state !== "closed")!;
+  const pens = scopePenIds(db, ctx.userId!, ctx.organizationId!);
+  return db.batches.find((b) => b.organizationId === ctx.organizationId && pens.includes(b.penId) && b.state !== "closed")!;
 }
 
 function observation(note: string): Command {
@@ -51,10 +51,11 @@ beforeEach(async () => {
   net.online = true;
   net.onSend = undefined;
   const db = getDb();
-  ctx = { userId: db.users.find((u) => u.email === DEMO_ACCOUNTS.supervisor)!.id, farmId: db.farms.find((f) => f.code === "FM-001")!.id };
-  part = partitionKey(ctx.farmId!, ctx.userId!);
+  const organizationId = db.organizations.find((f) => f.code === "FM-001")!.id;
+  ctx = { userId: db.users.find((u) => u.email === DEMO_ACCOUNTS.agencyManager)!.id, organizationId, agencyId: headquartersOf(db, organizationId)!.id };
+  part = partitionKey(ctx.organizationId!, ctx.agencyId!, ctx.userId!);
   lockPartition(part);
-  await del(`farman:queue:${part}`);
+  await del(queueStorageKey(part));
   await tick();
 });
 
@@ -86,7 +87,7 @@ describe("offline queue (R4, TR-03)", () => {
 
   it("never queues online-only commands", async () => {
     net.online = false;
-    const owner = { ...ctx, userId: getDb().users.find((u) => u.email === DEMO_ACCOUNTS.owner)!.id };
+    const owner = { ...ctx, userId: getDb().users.find((u) => u.email === DEMO_ACCOUNTS.businessOwner)!.id };
     await expect(submit(owner, { type: "customer.save", payload: { name: "Client", contact: "", city: "" } })).rejects.toBeInstanceOf(OfflineError);
   });
 });
@@ -94,7 +95,7 @@ describe("offline queue (R4, TR-03)", () => {
 describe("delivery guarantees (R2)", () => {
   it("resends an unacknowledged operation with the same id and applies it once", async () => {
     const b = batchInScope();
-    const cause = getDb().lossCauses.find((c) => c.farmId === ctx.farmId)!.id;
+    const cause = getDb().lossCauses.find((c) => c.organizationId === ctx.organizationId)!.id;
     const before = b.currentCount;
     const cmd: Command = { type: "journal.record", payload: { batchId: b.id, penId: b.penId, type: "mortality", activityDate: todayISO(), mortality: 2, mortalityCauseId: cause } };
     const out = await submit(ctx, cmd, { operationId: "mort-1" });
@@ -125,8 +126,8 @@ describe("delivery guarantees (R2)", () => {
 
   it("rejects an operation whose dependency was refused", async () => {
     const db = getDb();
-    const inScope = scopePenIds(db, ctx.userId!, ctx.farmId!);
-    const outside = db.batches.find((b) => b.farmId === ctx.farmId && !inScope.includes(b.penId))!;
+    const inScope = scopePenIds(db, ctx.userId!, ctx.organizationId!);
+    const outside = db.batches.find((b) => b.organizationId === ctx.organizationId && !inScope.includes(b.penId))!;
     net.online = false;
     const a = await submit(ctx, { type: "journal.record", payload: { batchId: outside.id, penId: outside.penId, type: "observation", activityDate: todayISO(), note: "hors périmètre" } });
     const b = await submit(ctx, observation("dépend de a"), { dependsOn: [a.operationId] });
@@ -140,7 +141,7 @@ describe("delivery guarantees (R2)", () => {
   it("reports a reused id with different content as a conflict, with the server's recording time", async () => {
     await submit(ctx, observation("version 1"), { operationId: "dup-1" });
     lockPartition(part);
-    await del(`farman:queue:${part}`);
+    await del(queueStorageKey(part));
     await tick();
     const out = await submit(ctx, observation("version 2"), { operationId: "dup-1" });
     expect(out.result?.status).toBe("conflict");

@@ -31,7 +31,7 @@ export default function NotificationsPage() {
   const [filter, setFilter] = useState<Filter>("all");
   const data = useDb(
     (db) => {
-      const list = db.notifications.filter((x) => x.userId === session?.userId && (!session?.farmId || !x.farmId || x.farmId === session.farmId));
+      const list = db.notifications.filter((x) => x.userId === session?.userId && (!session?.organizationId || !x.organizationId || x.organizationId === session.organizationId));
       const alerts = new Map(db.alerts.map((a) => [a.id, a]));
       return { list, alerts };
     },

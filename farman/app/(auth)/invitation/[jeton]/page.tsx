@@ -24,9 +24,9 @@ export default function InvitationPage() {
     (db) => {
       const inv = db.invitations.find((x) => x.token === jeton);
       if (!inv) return { inv: null };
-      const farm = db.farms.find((f) => f.id === inv.farmId)!;
+      const organization = db.organizations.find((f) => f.id === inv.organizationId)!;
       const existing = db.users.find((u) => u.email.toLowerCase() === inv.contact || u.phone === inv.contact);
-      return { inv, farm, existing };
+      return { inv, organization, existing };
     },
     [jeton],
   );
@@ -53,7 +53,7 @@ export default function InvitationPage() {
       </div>
     );
   }
-  const { inv, farm, existing } = data as { inv: NonNullable<typeof data.inv>; farm: NonNullable<typeof data.farm>; existing?: typeof data.existing };
+  const { inv, organization, existing } = data as { inv: NonNullable<typeof data.inv>; organization: NonNullable<typeof data.organization>; existing?: typeof data.existing };
 
   const accept = async () => {
     setErr(null);
@@ -63,7 +63,7 @@ export default function InvitationPage() {
       if (pw !== pw2) return setErr(i.mismatch);
     }
     setBusy(true);
-    const r = await call({ userId: null, farmId: null }, { type: "invitation.accept", payload: { token: inv.token, name, password: pw } }).catch(() => ({ status: "rejected" as const, message: "offline", entityId: undefined }));
+    const r = await call({ userId: null, organizationId: null }, { type: "invitation.accept", payload: { token: inv.token, name, password: pw } }).catch(() => ({ status: "rejected" as const, message: "offline", entityId: undefined }));
     setBusy(false);
     if (r.status !== "confirmed") return setErr(r.message === "already_member" ? i.member : (c.errors as Record<string, string>)[r.message ?? ""] ?? c.errors.generic);
     if (existing) return router.push("/connexion");
@@ -78,8 +78,8 @@ export default function InvitationPage() {
         <div className="flex items-start gap-3">
           <Building2 className="mt-0.5 size-5 text-terracotta" />
           <div>
-            <p className="text-label-sm text-on-surface-variant">{i.farm}</p>
-            <p className="font-serif text-headline-sm">{farm.name}</p>
+            <p className="text-label-sm text-on-surface-variant">{i.organization}</p>
+            <p className="font-serif text-headline-sm">{organization.name}</p>
           </div>
         </div>
         <div className="flex items-start gap-3">
@@ -121,7 +121,7 @@ export default function InvitationPage() {
             variant="secondary"
             size="lg"
             onClick={async () => {
-              await call({ userId: null, farmId: null }, { type: "invitation.decline", payload: { token: inv.token } }).catch(() => null);
+              await call({ userId: null, organizationId: null }, { type: "invitation.decline", payload: { token: inv.token } }).catch(() => null);
               setDeclined(true);
             }}
           >

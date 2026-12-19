@@ -7,7 +7,7 @@ import { isOfflineCapable } from "@/lib/mock/commands";
 import type { CommitResult } from "@/lib/domain/types";
 import { sleep, uid } from "@/lib/mock/util";
 import { isOnline } from "./network";
-import { enqueue, getPartition, partitionKey, updateOp, type QueuedOp } from "./queue";
+import { enqueue, getPartition, partitionOf, updateOp, type QueuedOp } from "./queue";
 
 export class OfflineError extends Error {
   constructor() {
@@ -45,7 +45,8 @@ export async function submit(ctx: Ctx, command: Command, opts: { operationId?: s
     const result = await call(ctx, command, opts.operationId);
     return { queued: false, operationId: opts.operationId ?? "", result };
   }
-  const p = partitionKey(ctx.farmId!, ctx.userId!);
+  const p = partitionOf(ctx);
+  if (!p) throw new Error("no_partition"); // un fait de terrain se saisit toujours dans une organisation et une agence
   const op: QueuedOp = { operationId: opts.operationId ?? uid(), command, createdAt: new Date().toISOString(), status: "pending", attempts: 0, dependsOn: opts.dependsOn };
   enqueue(p, op);
   if (!isOnline()) return { queued: true, operationId: op.operationId };
@@ -58,9 +59,9 @@ let flushing = false;
 
 /** Sends pending operations in causal (creation) order. Safe to call repeatedly. */
 export async function flush(ctx: Ctx) {
-  if (flushing || !ctx.farmId || !ctx.userId) return;
+  const p = partitionOf(ctx);
+  if (flushing || !p) return;
   flushing = true;
-  const p = partitionKey(ctx.farmId, ctx.userId);
   try {
     const pending = [...getPartition(p).ops].filter((o) => o.status === "pending").sort((a, b) => a.createdAt.localeCompare(b.createdAt));
     for (const op of pending) {

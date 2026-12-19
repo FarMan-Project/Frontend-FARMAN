@@ -1,0 +1,95 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { buildSeed, DEMO_ACCOUNTS } from "@/lib/mock/seed";
+import { commit, headquartersOf, type Ctx } from "@/lib/mock/server";
+import type { Command } from "@/lib/mock/commands";
+import type { DB } from "@/lib/domain/types";
+import { partitionKey, partitionOf } from "@/lib/sync/queue";
+import { todayISO } from "@/lib/format";
+
+// FarMan v2, phase 1: Organization › Agency. Every organization has a headquarters
+// (Kernel AgencyResponse.isHeadquarter); the ctx agency plays the X-Agency-Id header.
+let db: DB;
+let seq = 0;
+const run = (ctx: Ctx, command: Command) => commit(db, ctx, { operationId: `ag-${++seq}`, command });
+const user = (email: string) => db.users.find((u) => u.email === email)!.id;
+const org = (code: string) => db.organizations.find((o) => o.code === code)!.id;
+
+let owner: Ctx;
+
+beforeEach(() => {
+  db = buildSeed();
+  owner = { userId: user(DEMO_ACCOUNTS.businessOwner), organizationId: org("FM-001") };
+});
+
+describe("seed", () => {
+  it("gives every organization exactly one active headquarters", () => {
+    for (const o of db.organizations) {
+      const hqs = db.agencies.filter((a) => a.organizationId === o.id && a.isHeadquarter);
+      expect(hqs).toHaveLength(1);
+      expect(hqs[0]).toMatchObject({ active: true, code: `${o.code}-SIEGE`, agencyType: "site" });
+    }
+  });
+
+  it("attaches every space, batch, stock and sale to an agency of the same organization", () => {
+    const agencyOrg = new Map(db.agencies.map((a) => [a.id, a.organizationId]));
+    const rows = [...db.lines, ...db.pens, ...db.batches, ...db.balances, ...db.stockLots, ...db.receipts, ...db.sales, ...db.outputStock, ...db.movements, ...db.chickReceipts];
+    expect(rows.length).toBeGreaterThan(50);
+    for (const r of rows) expect(agencyOrg.get(r.agencyId)).toBe(r.organizationId);
+  });
+});
+
+describe("headquarters creation", () => {
+  it("creates the headquarters on self-registration, located in the chosen city", () => {
+    const reg = run({ userId: null, organizationId: null }, { type: "auth.register", payload: { requestId: "r-ag", name: "Awa", email: "awa@agence.cm", phone: "", password: "motdepasse1", organizationName: "Test", country: "CM", city: "Yaoundé", language: "fr" } });
+    expect(reg.status).toBe("confirmed");
+    const hq = headquartersOf(db, reg.entityId!)!;
+    expect(hq).toMatchObject({ isHeadquarter: true, active: true, isPublic: false });
+    expect(hq.latitude).toBeCloseTo(3.87, 1);
+  });
+
+  it("creates a single headquarters on provisioning, even when the request is replayed", () => {
+    const admin: Ctx = { userId: user(DEMO_ACCOUNTS.admin), organizationId: null };
+    const payload = { requestId: "p-ag", name: "Org P", organisation: "", country: "CM", city: "Douala", language: "fr" as const, ownerContact: "p@agence.cm" };
+    const a = run(admin, { type: "organization.provision", payload });
+    const b = run(admin, { type: "organization.provision", payload });
+    expect(b.entityId).toBe(a.entityId);
+    expect(db.agencies.filter((x) => x.organizationId === a.entityId)).toHaveLength(1);
+  });
+});
+
+describe("agency resolution (X-Agency-Id)", () => {
+  const save: Command = { type: "customer.save", payload: { name: "Client", contact: "", city: "" } };
+
+  it("falls back to the headquarters and stamps created records with it", () => {
+    const hq = headquartersOf(db, owner.organizationId!)!.id;
+    const line = run(owner, { type: "line.save", payload: { name: "Ligne A", vocation: "broiler", description: "" } });
+    const pen = run(owner, { type: "pen.save", payload: { lineId: line.entityId!, name: "Enclos A", type: "closed", capacity: 100, unit: "birds", equipment: [], state: "active" } });
+    expect(db.lines.find((l) => l.id === line.entityId)!.agencyId).toBe(hq);
+    expect(db.pens.find((p) => p.id === pen.entityId)!.agencyId).toBe(hq);
+
+    const item = run(owner, { type: "item.save", payload: { name: "Aliment agence", category: "feed", unit: "kg", alertThreshold: 0 } }).entityId!;
+    const supplierId = db.suppliers.find((s) => s.organizationId === owner.organizationId)!.id;
+    run({ ...owner, agencyId: hq }, { type: "receipt.create", payload: { itemId: item, supplierId, donation: false, activityDate: todayISO(), quantity: 10, unitCost: 300 } });
+    expect(db.balances.find((b) => b.itemId === item)!.agencyId).toBe(hq);
+    expect(db.stockLots.filter((l) => l.itemId === item).every((l) => l.agencyId === hq)).toBe(true);
+  });
+
+  it("refuses an agency of another organization", () => {
+    const foreign = headquartersOf(db, org("FM-002"))!.id;
+    expect(run({ ...owner, agencyId: foreign }, save)).toMatchObject({ status: "rejected", message: "forbidden" });
+  });
+
+  it("refuses an inactive agency", () => {
+    const hq = headquartersOf(db, owner.organizationId!)!;
+    hq.active = false;
+    expect(run({ ...owner, agencyId: hq.id }, save)).toMatchObject({ status: "rejected", message: "forbidden" });
+  });
+});
+
+describe("offline queue partition", () => {
+  it("separates queues per organization, agency and user", () => {
+    expect(partitionKey("o", "a1", "u")).not.toBe(partitionKey("o", "a2", "u"));
+    expect(partitionOf({ organizationId: "o", agencyId: "a1", userId: "u" })).toBe("o:a1:u");
+    expect(partitionOf({ organizationId: "o", agencyId: null, userId: "u" })).toBeNull();
+  });
+});

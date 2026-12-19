@@ -36,7 +36,7 @@ import { cn } from "@/lib/cn";
 import { useT } from "@/lib/i18n/provider";
 import { shell } from "@/lib/i18n/messages/shell";
 import { BrandMark } from "./Brand";
-import { FarmSwitcher, NotificationBell, SidebarFarm, SidebarUser, UserMenu } from "./HeaderBits";
+import { OrganizationSwitcher, NotificationBell, SidebarOrganization, SidebarUser, UserMenu } from "./HeaderBits";
 import { SyncBadge } from "./SyncBadge";
 import { LanguageToggle, ThemeToggle } from "./Toggles";
 import { useSession } from "@/lib/session";
@@ -125,7 +125,7 @@ function Sidebar({ groups, homeHref, userHref, platform, onClose }: { groups: Na
         )}
       </div>
       <div className="px-4 pt-5">
-        <SidebarFarm platform={platform} />
+        <SidebarOrganization platform={platform} />
       </div>
       <div className="flex-1 overflow-y-auto px-3 pb-5 pt-5">
         <SideNav groups={groups} onNavigate={onClose} />
@@ -138,7 +138,7 @@ function Sidebar({ groups, homeHref, userHref, platform, onClose }: { groups: Na
   );
 }
 
-/** Context trail shown in the header: farm › group › page. */
+/** Context trail shown in the header: organization › group › page. */
 function HeaderTrail({ groups, root, rootHref }: { groups: NavGroup[]; root: string; rootHref: string }) {
   const pathname = usePathname();
   const { m } = useT(shell);
@@ -152,7 +152,7 @@ function HeaderTrail({ groups, root, rootHref }: { groups: NavGroup[]; root: str
       break;
     }
   }
-  const extra: Record<string, string> = { "/notifications": m.nav.notifications, "/compte/profil": m.nav.profile, "/superviseur/moi": m.nav.me };
+  const extra: Record<string, string> = { "/notifications": m.nav.notifications, "/compte/profil": m.nav.profile, "/agence/moi": m.nav.me };
   const label = item?.label ?? Object.entries(extra).find(([p]) => under(pathname, p))?.[1];
   const crumbs: { label: string; href?: string }[] = [{ label: root, href: rootHref }];
   if (group) crumbs.push({ label: group });
@@ -187,7 +187,7 @@ const SIDEBAR_W = "lg:pl-[268px]";
 function DesktopShell({ groups, queueHref, homeHref, userHref, children, platform }: { groups: NavGroup[]; queueHref: string; homeHref: string; userHref: string; children: ReactNode; platform?: boolean }) {
   const [open, setOpen] = useState(false);
   const { m } = useT(shell);
-  const { farm } = useSession();
+  const { organization } = useSession();
   return (
     <div className="min-h-dvh bg-surface">
       <SkipLink />
@@ -207,9 +207,9 @@ function DesktopShell({ groups, queueHref, homeHref, userHref, children, platfor
             <Menu className="size-5" />
           </button>
           <div className="min-w-0 flex-1">
-            <div className="min-w-0 lg:hidden">{platform ? <span className="block truncate font-serif text-headline-sm">{m.farm.platform}</span> : <FarmSwitcher />}</div>
+            <div className="min-w-0 lg:hidden">{platform ? <span className="block truncate font-serif text-headline-sm">{m.organization.platform}</span> : <OrganizationSwitcher />}</div>
             <span className="hidden lg:block">
-              <HeaderTrail groups={groups} root={platform ? m.farm.platform : (farm?.name ?? "")} rootHref={homeHref} />
+              <HeaderTrail groups={groups} root={platform ? m.organization.platform : (organization?.name ?? "")} rootHref={homeHref} />
             </span>
           </div>
           <div className="flex items-center gap-1 sm:gap-2">
@@ -233,9 +233,9 @@ export function OwnerShell({ children }: { children: ReactNode }) {
   const groups: NavGroup[] = [
     { items: [{ href: "/proprietaire/tableau-de-bord", label: m.nav.dashboard, icon: <Gauge /> }] },
     {
-      label: m.nav.groupFarm,
+      label: m.nav.groupOrganization,
       items: [
-        { href: "/proprietaire/organisation", label: m.nav.organisation, icon: <LayoutGrid /> },
+        { href: "/proprietaire/espaces", label: m.nav.spaces, icon: <LayoutGrid /> },
         { href: "/proprietaire/referentiels", label: m.nav.referentials, icon: <SlidersHorizontal /> },
         { href: "/proprietaire/equipe", label: m.nav.team, icon: <Users /> },
         { href: "/proprietaire/parametres", label: m.nav.settings, icon: <Settings2 /> },
@@ -271,8 +271,8 @@ export function AdminShell({ children }: { children: ReactNode }) {
     {
       items: [
         { href: "/admin", label: m.nav.platform, icon: <ShieldCheck />, exact: true },
-        { href: "/admin/fermes", label: m.nav.farms, icon: <Building2 />, exclude: ["/admin/fermes/nouvelle"] },
-        { href: "/admin/fermes/nouvelle", label: m.nav.newFarm, icon: <Plus /> },
+        { href: "/admin/organisations", label: m.nav.organizations, icon: <Building2 />, exclude: ["/admin/organisations/nouvelle"] },
+        { href: "/admin/organisations/nouvelle", label: m.nav.newOrganization, icon: <Plus /> },
       ],
     },
   ];
@@ -284,46 +284,46 @@ export function AdminShell({ children }: { children: ReactNode }) {
 }
 
 /**
- * Supervisor: phone first (bottom navigation, ≥48px targets, ≥16px text).
+ * Agency manager: phone first (bottom navigation, ≥48px targets, ≥16px text).
  * From `lg` up, the same dark sidebar as the owner replaces the bottom bar,
  * so the space is usable on a desktop instead of a stretched phone column.
  */
-export function SupervisorShell({ children }: { children: ReactNode }) {
+export function AgencyShell({ children }: { children: ReactNode }) {
   const { m } = useT(shell);
-  const { farm } = useSession();
+  const { organization } = useSession();
   const pathname = usePathname();
-  const lotsMatch = ["/superviseur/lots", "/superviseur/enclos"];
-  const meMatch = ["/superviseur/moi", "/superviseur/synchronisation", "/superviseur/preparation", "/compte/profil"];
+  const lotsMatch = ["/agence/lots", "/agence/enclos"];
+  const meMatch = ["/agence/moi", "/agence/synchronisation", "/agence/preparation", "/compte/profil"];
   const items: NavItem[] = [
-    { href: "/superviseur", label: m.nav.day, icon: <CalendarCheck2 />, exact: true },
-    { href: "/superviseur/lots", label: m.nav.lots, icon: <Egg />, match: lotsMatch },
-    { href: "/superviseur/journal", label: m.nav.entry, icon: <ClipboardPen />, match: ["/superviseur/sante", "/superviseur/pertes"] },
+    { href: "/agence", label: m.nav.day, icon: <CalendarCheck2 />, exact: true },
+    { href: "/agence/lots", label: m.nav.lots, icon: <Egg />, match: lotsMatch },
+    { href: "/agence/journal", label: m.nav.entry, icon: <ClipboardPen />, match: ["/agence/sante", "/agence/pertes"] },
     { href: "/notifications", label: m.nav.alerts, icon: <TriangleAlert /> },
-    { href: "/superviseur/moi", label: m.nav.me, icon: <UserRound />, match: meMatch },
+    { href: "/agence/moi", label: m.nav.me, icon: <UserRound />, match: meMatch },
   ];
   const groups: NavGroup[] = [
-    { items: [{ href: "/superviseur", label: m.nav.day, icon: <CalendarCheck2 />, exact: true }] },
+    { items: [{ href: "/agence", label: m.nav.day, icon: <CalendarCheck2 />, exact: true }] },
     {
       label: m.nav.groupEntries,
       items: [
-        { href: "/superviseur/journal", label: m.nav.entry, icon: <ClipboardPen /> },
-        { href: "/superviseur/sante/acte", label: m.nav.healthAct, icon: <HeartPulse /> },
-        { href: "/superviseur/pertes/nouvelle", label: m.nav.loss, icon: <Skull /> },
-        { href: "/superviseur/lots/installer", label: m.nav.install, icon: <PackageOpen /> },
+        { href: "/agence/journal", label: m.nav.entry, icon: <ClipboardPen /> },
+        { href: "/agence/sante/acte", label: m.nav.healthAct, icon: <HeartPulse /> },
+        { href: "/agence/pertes/nouvelle", label: m.nav.loss, icon: <Skull /> },
+        { href: "/agence/lots/installer", label: m.nav.install, icon: <PackageOpen /> },
       ],
     },
     {
       label: m.nav.groupFollow,
       items: [
-        { href: "/superviseur/lots", label: m.nav.lots, icon: <Egg />, match: ["/superviseur/enclos"], exclude: ["/superviseur/lots/installer"] },
+        { href: "/agence/lots", label: m.nav.lots, icon: <Egg />, match: ["/agence/enclos"], exclude: ["/agence/lots/installer"] },
         { href: "/notifications", label: m.nav.alerts, icon: <TriangleAlert /> },
       ],
     },
     {
       label: m.nav.groupOffline,
       items: [
-        { href: "/superviseur/preparation", label: m.nav.prepare, icon: <CloudDownload /> },
-        { href: "/superviseur/synchronisation", label: m.nav.sync, icon: <RefreshCw /> },
+        { href: "/agence/preparation", label: m.nav.prepare, icon: <CloudDownload /> },
+        { href: "/agence/synchronisation", label: m.nav.sync, icon: <RefreshCw /> },
       ],
     },
   ];
@@ -332,28 +332,28 @@ export function SupervisorShell({ children }: { children: ReactNode }) {
     <div className="min-h-dvh bg-surface pb-[76px] text-body-lg lg:pb-0">
       <SkipLink />
       <aside aria-label={m.menu} className="fixed inset-y-0 left-0 z-40 hidden w-[268px] lg:block">
-        <Sidebar groups={groups} homeHref="/superviseur" userHref="/superviseur/moi" />
+        <Sidebar groups={groups} homeHref="/agence" userHref="/agence/moi" />
       </aside>
       <div className={SIDEBAR_W}>
         {/* Phone header */}
         <header className="sticky top-0 z-30 border-b border-outline-variant bg-surface/95 backdrop-blur lg:hidden">
           <div className="mx-auto flex h-16 max-w-3xl items-center gap-2 px-3">
-            <BrandMark href="/superviseur" compact />
+            <BrandMark href="/agence" compact />
             <div className="min-w-0 flex-1">
-              <FarmSwitcher />
+              <OrganizationSwitcher />
             </div>
-            <SyncBadge queueHref="/superviseur/synchronisation" compact />
+            <SyncBadge queueHref="/agence/synchronisation" compact />
             <NotificationBell />
           </div>
         </header>
         {/* Desktop header */}
         <header className="sticky top-0 z-30 hidden h-16 items-center gap-2 border-b border-outline-variant bg-surface/90 px-8 backdrop-blur lg:flex">
           <div className="min-w-0 flex-1">
-            <HeaderTrail groups={groups} root={farm?.name ?? ""} rootHref="/superviseur" />
+            <HeaderTrail groups={groups} root={organization?.name ?? ""} rootHref="/agence" />
           </div>
           <div className="flex items-center gap-2">
             <LanguageToggle />
-            <SyncBadge queueHref="/superviseur/synchronisation" />
+            <SyncBadge queueHref="/agence/synchronisation" />
             <NotificationBell />
             <ThemeToggle />
             <UserMenu />
@@ -385,9 +385,9 @@ export function SupervisorShell({ children }: { children: ReactNode }) {
 /** Account pages adopt the shell of the active role. */
 export function RoleShell({ children }: { children: ReactNode }) {
   const { role } = useSession();
-  if (role === "supervisor") return <SupervisorShell>{children}</SupervisorShell>;
+  if (role === "agency_manager") return <AgencyShell>{children}</AgencyShell>;
   if (role === "superadmin") return <AdminShell>{children}</AdminShell>;
-  if (role === "owner") return <OwnerShell>{children}</OwnerShell>;
+  if (role === "business_owner") return <OwnerShell>{children}</OwnerShell>;
   return (
     <div className="min-h-dvh bg-surface">
       <header className="flex h-16 items-center justify-between border-b border-outline-variant px-4">

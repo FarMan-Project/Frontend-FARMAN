@@ -47,7 +47,7 @@ const ICONS: Record<string, React.ReactNode> = {
   install: <Egg />,
   losses: <Coins />,
   offline: <CloudOff />,
-  farms: <Building2 />,
+  organizations: <Building2 />,
   provision: <Plus />,
   suspend: <PauseCircle />,
   isolation: <Lock />,

@@ -1,6 +1,6 @@
 /* FarMan service worker: app-shell cache with an offline fallback (SYS-03). */
-const VERSION = "farman-v1";
-const SHELL = ["/hors-ligne", "/superviseur", "/connexion", "/brand/emblem.png", "/brand/icon-192.png"];
+const VERSION = "farman-v2";
+const SHELL = ["/hors-ligne", "/agence", "/connexion", "/brand/emblem.png", "/brand/icon-192.png"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));

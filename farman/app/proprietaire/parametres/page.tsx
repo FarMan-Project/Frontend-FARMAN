@@ -11,21 +11,21 @@ import { owner } from "@/lib/i18n/messages/owner";
 import { common } from "@/lib/i18n/messages/common";
 import { useSession } from "@/lib/session";
 import { useCommand } from "@/lib/services/useCommand";
-import type { FarmSettings, Lang } from "@/lib/domain/types";
+import type { OrganizationSettings, Lang } from "@/lib/domain/types";
 
 export default function SettingsPage() {
   const { m } = useT(owner);
   const s = m.settings;
   const c = useT(common).m;
-  const { farm } = useSession();
+  const { organization } = useSession();
   const { run, busy } = useCommand();
-  const [v, setV] = useState<{ name: string; language: Lang; settings: FarmSettings } | null>(null);
+  const [v, setV] = useState<{ name: string; language: Lang; settings: OrganizationSettings } | null>(null);
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- initialise the form once the farm is loaded
-    if (farm && !v) setV({ name: farm.name, language: farm.language, settings: { ...farm.settings } });
-  }, [farm, v]);
-  if (!farm || !v) return <PageSkeleton />;
-  const num = (k: keyof FarmSettings) => (e: { target: { value: string } }) => setV({ ...v, settings: { ...v.settings, [k]: Number(e.target.value.replace(",", ".")) || 0 } });
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- initialise the form once the organization is loaded
+    if (organization && !v) setV({ name: organization.name, language: organization.language, settings: { ...organization.settings } });
+  }, [organization, v]);
+  if (!organization || !v) return <PageSkeleton />;
+  const num = (k: keyof OrganizationSettings) => (e: { target: { value: string } }) => setV({ ...v, settings: { ...v.settings, [k]: Number(e.target.value.replace(",", ".")) || 0 } });
   const suffix = (u: string) => <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-label-md text-on-surface-variant">{u}</span>;
   return (
     <div className="mx-auto max-w-3xl">
@@ -38,7 +38,7 @@ export default function SettingsPage() {
               <Input value={v.name} onChange={(e) => setV({ ...v, name: e.target.value })} />
             </Field>
             <Field label={s.code}>
-              <Input value={farm.code} readOnly disabled className="font-mono" />
+              <Input value={organization.code} readOnly disabled className="font-mono" />
             </Field>
             <Field label={s.currency} hint={s.currencyHint}>
               <Input value="XAF (FCFA)" readOnly disabled />
@@ -92,7 +92,7 @@ export default function SettingsPage() {
             </div>
           </div>
         </Card>
-        <Button size="lg" loading={busy} onClick={() => run({ type: "farm.settings", payload: v }, { success: s.saved })}>
+        <Button size="lg" loading={busy} onClick={() => run({ type: "organization.settings", payload: v }, { success: s.saved })}>
           {c.actions.save}
         </Button>
       </div>

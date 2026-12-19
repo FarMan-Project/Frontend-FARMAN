@@ -12,7 +12,7 @@ import { Amount } from "@/components/data/Amount";
 import { useT } from "@/lib/i18n/provider";
 import { owner } from "@/lib/i18n/messages/owner";
 import { common, errorText } from "@/lib/i18n/messages/common";
-import { useFarmData } from "@/lib/services/scope";
+import { useOrganizationData } from "@/lib/services/scope";
 import { useCommand } from "@/lib/services/useCommand";
 import { useOnline } from "@/lib/sync/network";
 import { nextCmp, validateReceiptCost } from "@/lib/domain/rules";
@@ -29,12 +29,12 @@ export default function ReceiptPage() {
   const [err, setErr] = useState<string | null>(null);
   const [v, setV] = useState({ itemId: "", quantity: "", unitCost: "", supplierId: "", activityDate: todayISO(), lot: "", expiry: "", donation: false, reason: "" });
   const [ck, setCk] = useState({ supplierId: "", vocation: "broiler" as Vocation, breedId: "", quantity: "", unitCost: "", activityDate: todayISO() });
-  const data = useFarmData((db, s) => ({
-    items: db.items.filter((i) => i.farmId === s.farmId && !i.archived && i.category !== "chicks"),
-    suppliers: db.suppliers.filter((x) => x.farmId === s.farmId && !x.archived),
+  const data = useOrganizationData((db, s) => ({
+    items: db.items.filter((i) => i.organizationId === s.organizationId && !i.archived && i.category !== "chicks"),
+    suppliers: db.suppliers.filter((x) => x.organizationId === s.organizationId && !x.archived),
     balances: db.balances,
-    breeds: db.breeds.filter((b) => b.farmId === s.farmId && !b.archived),
-    pendingChicks: db.chickReceipts.filter((x) => x.farmId === s.farmId && !x.installedBatchId),
+    breeds: db.breeds.filter((b) => b.organizationId === s.organizationId && !b.archived),
+    pendingChicks: db.chickReceipts.filter((x) => x.organizationId === s.organizationId && !x.installedBatchId),
   }));
   const item = data?.items.find((i) => i.id === v.itemId);
   const bal = data?.balances.find((b) => b.itemId === v.itemId);

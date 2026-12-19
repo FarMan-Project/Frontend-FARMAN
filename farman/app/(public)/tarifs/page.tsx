@@ -14,12 +14,12 @@ export default function PricingPage() {
   const [openFaq, setOpenFaq] = useState<string | null>("q1");
   const plans = [
     { k: "pilot" as const, highlight: false },
-    { k: "farm" as const, highlight: true },
+    { k: "organization" as const, highlight: true },
     { k: "group" as const, highlight: false },
   ];
   const v = m.values;
   const rows: [string, string, string, string][] = [
-    [m.rows.farms, v.one, v.one, v.many],
+    [m.rows.organizations, v.one, v.one, v.many],
     [m.rows.supervisors, v.three, v.unlimited, v.unlimited],
     [m.rows.offline, v.yes, v.yes, v.yes],
     [m.rows.stocks, v.yes, v.yes, v.yes],
@@ -41,7 +41,7 @@ export default function PricingPage() {
                   <h2 className="font-serif text-headline-lg">{plan.name}</h2>
                   <p className={cn("mt-2 text-body-lg", p.highlight ? "text-white/75" : "text-on-surface-variant")}>{plan.desc}</p>
                   <p className="mt-8 font-serif text-[2.6rem] font-bold leading-none">{m.quote}</p>
-                  <p className={cn("mt-1 font-mono text-body-sm", p.highlight ? "text-white/60" : "text-on-surface-variant")}>{m.perFarm}</p>
+                  <p className={cn("mt-1 font-mono text-body-sm", p.highlight ? "text-white/60" : "text-on-surface-variant")}>{m.perOrganization}</p>
                   <ul className="mt-8 flex-1 space-y-3">
                     {[plan.f1, plan.f2, plan.f3, plan.f4].map((f) => (
                       <li key={f} className="flex items-start gap-3 text-body-lg">

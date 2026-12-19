@@ -12,7 +12,7 @@ import { PageSkeleton } from "@/components/ui/States";
 import { useT } from "@/lib/i18n/provider";
 import { owner } from "@/lib/i18n/messages/owner";
 import { common } from "@/lib/i18n/messages/common";
-import { useFarmData } from "@/lib/services/scope";
+import { useOrganizationData } from "@/lib/services/scope";
 import { useCommand } from "@/lib/services/useCommand";
 import { todayISO } from "@/lib/format";
 
@@ -29,8 +29,8 @@ export function InviteView() {
   const [pens, setPens] = useState<string[]>([]);
   const [err, setErr] = useState<string | null>(null);
   const [done, setDone] = useState<{ title: string; link?: string } | null>(null);
-  const data = useFarmData((db, s) => ({
-    lines: db.lines.filter((l) => l.farmId === s.farmId && !l.archived).map((l) => ({ ...l, pens: db.pens.filter((p) => p.lineId === l.id) })),
+  const data = useOrganizationData((db, s) => ({
+    lines: db.lines.filter((l) => l.organizationId === s.organizationId && !l.archived).map((l) => ({ ...l, pens: db.pens.filter((p) => p.lineId === l.id) })),
     member: memberId ? db.users.find((u) => u.id === memberId) : undefined,
   }), [memberId]);
   if (!data) return <PageSkeleton />;
@@ -48,7 +48,7 @@ export function InviteView() {
       return;
     }
     if (!contact.trim()) return setErr(c.states.required);
-    const r = await run({ type: "member.invite", payload: { contact, role: "supervisor", penIds, lineIds: lines, validFrom } });
+    const r = await run({ type: "member.invite", payload: { contact, role: "agency_manager", penIds, lineIds: lines, validFrom } });
     if (!r.ok) return setErr(r.error === "already_member" ? c.errors.already_member : c.errors.generic);
     if (r.result?.message === "attached") setDone({ title: iv.attached });
     else setDone({ title: iv.invited, link: `${window.location.origin}/invitation/${r.result?.entityId}` });

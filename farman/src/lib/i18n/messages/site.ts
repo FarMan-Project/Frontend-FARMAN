@@ -2,7 +2,7 @@ import { defineMessages } from "../core";
 
 export const site = defineMessages(
   {
-    nav: { home: "Accueil", features: "Fonctionnalités", pricing: "Tarifs", demo: "Démo", contact: "Contact", help: "Aide", login: "Connexion", create: "Créer ma ferme", menu: "Menu", close: "Fermer le menu" },
+    nav: { home: "Accueil", features: "Fonctionnalités", pricing: "Tarifs", demo: "Démo", contact: "Contact", help: "Aide", login: "Connexion", create: "Créer mon organisation", menu: "Menu", close: "Fermer le menu" },
     footer: {
       tagline: "Gestion d’élevage avicole, lot par lot. Pensé pour le terrain, honnête sur les chiffres.",
       product: "Produit",
@@ -17,9 +17,9 @@ export const site = defineMessages(
     },
   },
   {
-    nav: { home: "Home", features: "Features", pricing: "Pricing", demo: "Demo", contact: "Contact", help: "Help", login: "Sign in", create: "Create my farm", menu: "Menu", close: "Close menu" },
+    nav: { home: "Home", features: "Features", pricing: "Pricing", demo: "Demo", contact: "Contact", help: "Help", login: "Sign in", create: "Create my organization", menu: "Menu", close: "Close menu" },
     footer: {
-      tagline: "Poultry farm management, batch by batch. Built for the field, honest about the numbers.",
+      tagline: "Poultry farming management, batch by batch. Built for the field, honest about the numbers.",
       product: "Product",
       resources: "Resources",
       project: "Project",
@@ -39,9 +39,9 @@ export const landing = defineMessages(
       eyebrow: "Gestion d’élevage avicole · pensée pour le terrain",
       title1: "Gérez votre élevage,",
       title2: "lot par lot.",
-      lead: "FarMan remplace les cahiers éparpillés par un registre fiable : journal quotidien des superviseurs, stocks valorisés au coût moyen pondéré, santé et rentabilité de chaque lot, même sans réseau.",
+      lead: "FarMan remplace les cahiers éparpillés par un registre fiable : journal quotidien des responsables d’agence, stocks valorisés au coût moyen pondéré, santé et rentabilité de chaque lot, même sans réseau.",
       demo: "Essayer la démo",
-      create: "Créer ma ferme",
+      create: "Créer mon organisation",
       note: "Démo sans compte · données simulées · FR / EN",
       scroll: "Défiler",
       photoAlt: "Grange au toit rouge entourée d’arbres verdoyants",
@@ -63,7 +63,7 @@ export const landing = defineMessages(
     problems: {
       eyebrow: "Ce que FarMan résout",
       title: "Du cahier au registre.",
-      lead: "Trois réalités que l’on retrouve dans presque chaque ferme, et ce que FarMan en fait.",
+      lead: "Trois réalités que l’on retrouve dans presque chaque élevage, et ce que FarMan en fait.",
       before: "Avant",
       after: "Avec FarMan",
       items: {
@@ -78,10 +78,10 @@ export const landing = defineMessages(
       items: {
         lots: { title: "Suivi par lot", body: "Effectif, âge, catégorie, emplacement et historique : chaque lot a sa fiche, de l’installation à la clôture." },
         cmp: { title: "Stocks au CMP", body: "Réceptions, consommations et soldes valorisés au coût moyen pondéré, recalculé à chaque entrée. Jamais édité à la main." },
-        losses: { title: "Pertes valorisées", body: "Mortalité, œufs cassés, intrants avariés, vols : déclarés avec leur cause, chiffrés pour le seul propriétaire." },
+        losses: { title: "Pertes valorisées", body: "Mortalité, œufs cassés, intrants avariés, vols : déclarés avec leur cause, chiffrés pour le seul business owner." },
         health: { title: "Alertes sanitaires", body: "Le plan de prophylaxie fait apparaître les échéances. Une vaccination non enregistrée devient une alerte, pas un oubli." },
         profit: { title: "Rentabilité", body: "Coûts cumulés, recettes et résultat par lot. Tant que le lot n’est pas clôturé, le résultat reste marqué provisoire." },
-        offline: { title: "Hors ligne", body: "Le superviseur saisit sans réseau. Chaque saisie reste « en attente » jusqu’à la confirmation du serveur, sans doublon." },
+        offline: { title: "Hors ligne", body: "Le responsable d’agence saisit sans réseau. Chaque saisie reste « en attente » jusqu’à la confirmation du serveur, sans doublon." },
       },
       screen: {
         lotCode: "PON-2026-014",
@@ -97,7 +97,7 @@ export const landing = defineMessages(
         loss: "Perte déclarée",
         lossDetail: "35 sujets · vol constaté",
         lossValue: "Valeur estimée",
-        awaiting: "À confirmer par le propriétaire",
+        awaiting: "À confirmer par le business owner",
         alert: "Acte sanitaire non enregistré",
         alertDetail: "Rappel Gumboro attendu à J28 · Enclos C1",
         acknowledge: "Acquitter",
@@ -120,17 +120,17 @@ export const landing = defineMessages(
       eyebrow: "Parcours en trois étapes",
       title: "Configurer. Saisir. Piloter.",
       items: {
-        a: { title: "Configurer", body: "Le propriétaire décrit sa ferme : lignes, enclos, capacités, races, causes de perte. Il invite ses superviseurs et leur affecte des enclos.", alt: "Champ cultivé en rangs réguliers" },
-        b: { title: "Saisir", body: "Chaque matin, le superviseur ouvre « Mes enclos du jour » et saisit aliment, œufs, mortalité et pesées en trois appuis, même hors ligne.", alt: "Mains tenant un bol d’œufs frais" },
+        a: { title: "Configurer", body: "Le business owner décrit son organisation : lignes, enclos, capacités, races, causes de perte. Il invite ses responsables d’agence et leur affecte des enclos.", alt: "Champ cultivé en rangs réguliers" },
+        b: { title: "Saisir", body: "Chaque matin, le responsable d’agence ouvre « Mes enclos du jour » et saisit aliment, œufs, mortalité et pesées en trois appuis, même hors ligne.", alt: "Mains tenant un bol d’œufs frais" },
         c: { title: "Piloter", body: "Le tableau de bord consolide effectifs, ponte, indice de consommation, stocks et résultat. Chaque chiffre explique sa formule.", alt: "Poules en liberté dans l’herbe" },
       },
     },
     preview: {
       eyebrow: "Aperçu des écrans",
-      title: "Essayez avant de créer votre ferme.",
+      title: "Essayez avant de créer votre organisation.",
       lead: "Ces aperçus utilisent les vrais composants de l’application avec des données d’exemple.",
-      tabs: { owner: "Propriétaire", supervisor: "Superviseur", offline: "Hors ligne, en direct" },
-      owner: { farm: "Ferme Nord", kpiHeadcount: "Effectif présent", kpiLaying: "Taux de ponte", kpiMortality: "Mortalité 30 j", kpiResult: "Résultat estimé", chart: "Œufs collectés · 30 derniers jours", alerts: "Alertes actives", alert1: "Saisie en retard · Enclos C1", alert2: "Stock bas · Aliment finition chair" },
+      tabs: { owner: "Business owner", supervisor: "Responsable d’agence", offline: "Hors ligne, en direct" },
+      owner: { organization: "Ferme Nord", kpiHeadcount: "Effectif présent", kpiLaying: "Taux de ponte", kpiMortality: "Mortalité 30 j", kpiResult: "Résultat estimé", chart: "Œufs collectés · 30 derniers jours", alerts: "Alertes actives", alert1: "Saisie en retard · Enclos C1", alert2: "Stock bas · Aliment finition chair" },
       supervisor: { hello: "Bonjour Jean-Pierre", day: "Mes enclos du jour", due: "à saisir", done: "reçue", late: "en retard", feed: "Aliment", eggs: "Œufs", save: "Enregistrer la saisie", suggestion: "Valeur proposée : ration de la veille" },
       offline: {
         hint: "Coupez le réseau, enregistrez une collecte, puis rétablissez la connexion.",
@@ -150,28 +150,28 @@ export const landing = defineMessages(
     },
     useCases: {
       eyebrow: "Cas d’usage",
-      title: "Une ferme, plusieurs vocations.",
+      title: "Une organisation, plusieurs vocations.",
       items: {
         layers: { title: "Pondeuses", body: "Taux de ponte, classes d’œufs, réforme en fin de cycle.", alt: "Poules pondeuses dans l’herbe" },
         broilers: { title: "Poulets de chair", body: "Courbe de poids, indice de consommation, sortie vers J42.", alt: "Poules autour d’une mangeoire" },
         chicks: { title: "Poussins et reproductrices", body: "Production de poussins et réinjection dans vos propres lignes.", alt: "Portrait d’une poule reproductrice" },
       },
       cta: "Voir toutes les fonctionnalités",
-      honesty: "FarMan est un projet de l’ENSPY. Nous ne citons aucune ferme cliente tant qu’aucun pilote n’est publié.",
+      honesty: "FarMan est un projet de l’ENSPY. Nous ne citons aucune organisation cliente tant qu’aucun pilote n’est publié.",
     },
     final: {
       title: "Votre élevage mérite un registre fiable.",
-      lead: "Créez votre ferme en quelques minutes, ou explorez la démo avec des données simulées.",
+      lead: "Créez votre organisation en quelques minutes, ou explorez la démo avec des données simulées.",
     },
   },
   {
     hero: {
-      eyebrow: "Poultry farm management · built for the field",
-      title1: "Run your farm,",
+      eyebrow: "Poultry farming management · built for the field",
+      title1: "Run your operation,",
       title2: "batch by batch.",
-      lead: "FarMan replaces scattered notebooks with a reliable ledger: supervisors’ daily journal, stocks valued at weighted average cost, health and profitability of every batch, even without a network.",
+      lead: "FarMan replaces scattered notebooks with a reliable ledger: agency managers’ daily journal, stocks valued at weighted average cost, health and profitability of every batch, even without a network.",
       demo: "Try the demo",
-      create: "Create my farm",
+      create: "Create my organization",
       note: "No-account demo · simulated data · FR / EN",
       scroll: "Scroll",
       photoAlt: "Red-roofed barn surrounded by green trees",
@@ -193,7 +193,7 @@ export const landing = defineMessages(
     problems: {
       eyebrow: "What FarMan solves",
       title: "From notebook to ledger.",
-      lead: "Three realities found on almost every farm, and what FarMan does about them.",
+      lead: "Three realities found on almost every operation, and what FarMan does about them.",
       before: "Before",
       after: "With FarMan",
       items: {
@@ -208,10 +208,10 @@ export const landing = defineMessages(
       items: {
         lots: { title: "Batch tracking", body: "Headcount, age, category, location and history: every batch has its record, from installation to closure." },
         cmp: { title: "Stocks at WAC", body: "Receipts, consumption and balances valued at weighted average cost, recomputed on every receipt. Never edited by hand." },
-        losses: { title: "Valued losses", body: "Mortality, broken eggs, spoiled inputs, theft: declared with a cause, valued for the owner only." },
+        losses: { title: "Valued losses", body: "Mortality, broken eggs, spoiled inputs, theft: declared with a cause, valued for the business owner only." },
         health: { title: "Health alerts", body: "The vaccination plan surfaces due dates. An unrecorded vaccination becomes an alert, not an oversight." },
         profit: { title: "Profitability", body: "Cumulative costs, revenue and result per batch. Until the batch is closed, the result stays marked provisional." },
-        offline: { title: "Offline", body: "Supervisors record without a network. Each entry stays “pending” until the server confirms it, with no duplicates." },
+        offline: { title: "Offline", body: "Agency managers record without a network. Each entry stays “pending” until the server confirms it, with no duplicates." },
       },
       screen: {
         lotCode: "PON-2026-014",
@@ -227,7 +227,7 @@ export const landing = defineMessages(
         loss: "Loss declared",
         lossDetail: "35 birds · theft observed",
         lossValue: "Estimated value",
-        awaiting: "Awaiting owner confirmation",
+        awaiting: "Awaiting business owner confirmation",
         alert: "Health act not recorded",
         alertDetail: "Gumboro booster expected at D28 · Pen C1",
         acknowledge: "Acknowledge",
@@ -250,17 +250,17 @@ export const landing = defineMessages(
       eyebrow: "Three-step journey",
       title: "Set up. Record. Steer.",
       items: {
-        a: { title: "Set up", body: "The owner describes the farm: lines, pens, capacities, breeds, loss causes. They invite supervisors and assign pens.", alt: "Cultivated field in neat rows" },
-        b: { title: "Record", body: "Every morning, supervisors open “My pens today” and record feed, eggs, mortality and weighings in three taps, even offline.", alt: "Hands holding a bowl of fresh eggs" },
+        a: { title: "Set up", body: "The business owner describes the organization: lines, pens, capacities, breeds, loss causes. They invite agency managers and assign pens.", alt: "Cultivated field in neat rows" },
+        b: { title: "Record", body: "Every morning, agency managers open “My pens today” and record feed, eggs, mortality and weighings in three taps, even offline.", alt: "Hands holding a bowl of fresh eggs" },
         c: { title: "Steer", body: "The dashboard consolidates headcount, laying, feed conversion, stocks and result. Every number explains its formula.", alt: "Free-range hens in the grass" },
       },
     },
     preview: {
       eyebrow: "Screen preview",
-      title: "Try it before creating your farm.",
+      title: "Try it before creating your organization.",
       lead: "These previews use the real application components with sample data.",
-      tabs: { owner: "Owner", supervisor: "Supervisor", offline: "Offline, live" },
-      owner: { farm: "Ferme Nord", kpiHeadcount: "Birds present", kpiLaying: "Laying rate", kpiMortality: "30-day mortality", kpiResult: "Estimated result", chart: "Eggs collected · last 30 days", alerts: "Active alerts", alert1: "Late entry · Pen C1", alert2: "Low stock · Broiler finisher feed" },
+      tabs: { owner: "Business owner", supervisor: "Agency manager", offline: "Offline, live" },
+      owner: { organization: "Ferme Nord", kpiHeadcount: "Birds present", kpiLaying: "Laying rate", kpiMortality: "30-day mortality", kpiResult: "Estimated result", chart: "Eggs collected · last 30 days", alerts: "Active alerts", alert1: "Late entry · Pen C1", alert2: "Low stock · Broiler finisher feed" },
       supervisor: { hello: "Good morning Jean-Pierre", day: "My pens today", due: "to record", done: "received", late: "late", feed: "Feed", eggs: "Eggs", save: "Save entry", suggestion: "Suggested: yesterday’s ration" },
       offline: {
         hint: "Cut the network, record a collection, then restore the connection.",
@@ -280,18 +280,18 @@ export const landing = defineMessages(
     },
     useCases: {
       eyebrow: "Use cases",
-      title: "One farm, several purposes.",
+      title: "One organization, several purposes.",
       items: {
         layers: { title: "Layers", body: "Laying rate, egg grades, culling at end of cycle.", alt: "Laying hens in the grass" },
         broilers: { title: "Broilers", body: "Weight curve, feed conversion, exit around day 42.", alt: "Hens around a feeder" },
         chicks: { title: "Chicks and breeders", body: "Chick production and reinjection into your own lines.", alt: "Portrait of a breeder hen" },
       },
       cta: "See all features",
-      honesty: "FarMan is an ENSPY project. We name no client farm until a pilot is published.",
+      honesty: "FarMan is an ENSPY project. We name no client organization until a pilot is published.",
     },
     final: {
-      title: "Your farm deserves a reliable ledger.",
-      lead: "Create your farm in a few minutes, or explore the demo with simulated data.",
+      title: "Your organization deserves a reliable ledger.",
+      lead: "Create your organization in a few minutes, or explore the demo with simulated data.",
     },
   },
 );

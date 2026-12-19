@@ -16,14 +16,14 @@ interface Candidate {
   penId?: string;
 }
 
-/** Supervisors currently assigned to a pen (direct or through its line). */
+/** Agency managers currently assigned to a pen (direct or through its line). */
 export function supervisorsOfPen(db: DB, penId: string, date = todayISO()): string[] {
   const pen = db.pens.find((p) => p.id === penId);
   if (!pen) return [];
   return db.assignments
     .filter(
       (a) =>
-        a.farmId === pen.farmId &&
+        a.organizationId === pen.organizationId &&
         (a.penId === penId || a.lineId === pen.lineId) &&
         a.validFrom <= date &&
         (!a.validTo || a.validTo >= date),
@@ -31,8 +31,8 @@ export function supervisorsOfPen(db: DB, penId: string, date = todayISO()): stri
     .map((a) => a.userId);
 }
 
-export function ownersOf(db: DB, farmId: string): string[] {
-  return db.memberships.filter((m) => m.farmId === farmId && m.role === "owner" && m.active).map((m) => m.userId);
+export function ownersOf(db: DB, organizationId: string): string[] {
+  return db.memberships.filter((m) => m.organizationId === organizationId && m.role === "business_owner" && m.active).map((m) => m.userId);
 }
 
 export function pushNotification(db: DB, n: Omit<Notification, "id" | "read" | "at"> & { at?: string }) {
@@ -40,15 +40,15 @@ export function pushNotification(db: DB, n: Omit<Notification, "id" | "read" | "
   db.notifications.push({ ...n, id: uid("ntf"), read: false, at: n.at ?? new Date().toISOString() });
 }
 
-/** SY-02 subset: rules evaluated on the farm state. One alert per occurrence and rule. */
-export function evaluateAlerts(db: DB, farmId: string, today = todayISO()) {
-  const farm = db.farms.find((f) => f.id === farmId);
-  if (!farm || farm.status !== "active") return;
-  const s = farm.settings;
+/** SY-02 subset: rules evaluated on the organization state. One alert per occurrence and rule. */
+export function evaluateAlerts(db: DB, organizationId: string, today = todayISO()) {
+  const organization = db.organizations.find((f) => f.id === organizationId);
+  if (!organization || organization.status !== "active") return;
+  const s = organization.settings;
   const cands: Candidate[] = [];
-  const batches = db.batches.filter((b) => b.farmId === farmId && b.state !== "closed" && b.state !== "planned");
+  const batches = db.batches.filter((b) => b.organizationId === organizationId && b.state !== "closed" && b.state !== "planned");
 
-  for (const pen of db.pens.filter((p) => p.farmId === farmId)) {
+  for (const pen of db.pens.filter((p) => p.organizationId === organizationId)) {
     const hosted = batches.filter((b) => b.penId === pen.id);
     if (hosted.length === 0 || pen.state === "sanitary_break") continue;
     const last = db.journal
@@ -66,7 +66,7 @@ export function evaluateAlerts(db: DB, farmId: string, today = todayISO()) {
         threshold: `${s.lateEntryDays} j`,
         occurrenceKey: `late_entry:${pen.id}:${last ?? "none"}`,
         title: { fr: `Saisie en retard · ${pen.name}`, en: `Late entry · ${pen.name}` },
-        href: `/proprietaire/organisation`,
+        href: `/proprietaire/espaces`,
       });
     }
     const occ = penOccupancy(pen, db.batches);
@@ -81,7 +81,7 @@ export function evaluateAlerts(db: DB, farmId: string, today = todayISO()) {
         threshold: String(pen.capacity),
         occurrenceKey: `over_capacity:${pen.id}`,
         title: { fr: `Enclos en surcharge · ${pen.name}`, en: `Pen over capacity · ${pen.name}` },
-        href: `/proprietaire/organisation`,
+        href: `/proprietaire/espaces`,
       });
     }
   }
@@ -109,7 +109,7 @@ export function evaluateAlerts(db: DB, farmId: string, today = todayISO()) {
     }
   }
 
-  for (const due of db.healthDues.filter((h) => h.farmId === farmId && h.status === "expected" && h.dueDate < today)) {
+  for (const due of db.healthDues.filter((h) => h.organizationId === organizationId && h.status === "expected" && h.dueDate < today)) {
     const b = db.batches.find((x) => x.id === due.batchId);
     if (!b || b.state === "closed") continue;
     cands.push({
@@ -126,7 +126,7 @@ export function evaluateAlerts(db: DB, farmId: string, today = todayISO()) {
     });
   }
 
-  for (const item of db.items.filter((i) => i.farmId === farmId && !i.archived)) {
+  for (const item of db.items.filter((i) => i.organizationId === organizationId && !i.archived)) {
     const bal = db.balances.find((x) => x.itemId === item.id);
     const q = bal?.quantity ?? 0;
     if (q < item.alertThreshold) {
@@ -146,11 +146,11 @@ export function evaluateAlerts(db: DB, farmId: string, today = todayISO()) {
 
   const now = new Date().toISOString();
   const keys = new Set(cands.map((c) => c.occurrenceKey));
-  for (const a of db.alerts.filter((x) => x.farmId === farmId && x.status !== "resolved")) {
+  for (const a of db.alerts.filter((x) => x.organizationId === organizationId && x.status !== "resolved")) {
     if (!keys.has(a.occurrenceKey)) a.status = "resolved";
   }
   for (const c of cands) {
-    const existing = db.alerts.find((a) => a.farmId === farmId && a.occurrenceKey === c.occurrenceKey);
+    const existing = db.alerts.find((a) => a.organizationId === organizationId && a.occurrenceKey === c.occurrenceKey);
     if (existing) {
       existing.value = c.value;
       if (existing.status === "resolved") existing.status = "active";
@@ -158,7 +158,7 @@ export function evaluateAlerts(db: DB, farmId: string, today = todayISO()) {
     }
     const alert: Alert = {
       id: uid("alr"),
-      farmId,
+      organizationId,
       rule: c.rule,
       severity: c.severity,
       subjectType: c.subjectType,
@@ -170,17 +170,17 @@ export function evaluateAlerts(db: DB, farmId: string, today = todayISO()) {
       occurrenceKey: c.occurrenceKey,
     };
     db.alerts.push(alert);
-    const recipients = new Set<string>(c.severity === "critical" ? ownersOf(db, farmId) : []);
+    const recipients = new Set<string>(c.severity === "critical" ? ownersOf(db, organizationId) : []);
     if (c.penId) supervisorsOfPen(db, c.penId, today).forEach((u) => recipients.add(u));
     for (const userId of recipients) {
-      const isOwner = ownersOf(db, farmId).includes(userId);
+      const isOwner = ownersOf(db, organizationId).includes(userId);
       pushNotification(db, {
-        farmId,
+        organizationId,
         userId,
         severity: c.severity,
         title: c.title.fr,
         titleEn: c.title.en,
-        href: isOwner ? c.href : c.subjectType === "batch" ? `/superviseur/lots/${c.subjectId}` : "/superviseur",
+        href: isOwner ? c.href : c.subjectType === "batch" ? `/agence/lots/${c.subjectId}` : "/agence",
         dedupeKey: `alert:${c.occurrenceKey}`,
         alertId: alert.id,
       });
@@ -189,5 +189,5 @@ export function evaluateAlerts(db: DB, farmId: string, today = todayISO()) {
 }
 
 export function evaluateAllAlerts(db: DB) {
-  db.farms.forEach((f) => evaluateAlerts(db, f.id));
+  db.organizations.forEach((f) => evaluateAlerts(db, f.id));
 }

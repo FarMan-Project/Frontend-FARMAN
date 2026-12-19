@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import type { Farm, Membership, Role, User } from "@/lib/domain/types";
+import type { Agency, Organization, Membership, Role, User } from "@/lib/domain/types";
 import { getDb, initDb, useDb } from "@/lib/mock/db";
 import { lockPartition, partitionKey } from "@/lib/sync/queue";
 import { isOnline } from "@/lib/sync/network";
@@ -9,7 +9,9 @@ import type { Ctx } from "@/lib/mock/server";
 
 interface StoredSession {
   userId: string;
-  farmId: string | null;
+  organizationId: string | null;
+  /** Agence courante de l'organisation (siège par défaut). */
+  agencyId: string | null;
   remember: boolean;
 }
 
@@ -19,36 +21,47 @@ interface SessionCtx {
   ready: boolean;
   session: StoredSession | null;
   user?: User;
-  farm?: Farm;
+  organization?: Organization;
+  agency?: Agency;
   membership?: Membership;
   role: Role | "superadmin" | null;
   ctx: Ctx;
   login: (identifier: string, password: string, remember: boolean) => Promise<{ ok: true; next: string } | { ok: false; error: LoginError; retryIn?: number }>;
   loginAs: (userId: string) => string;
   logout: () => void;
-  selectFarm: (farmId: string) => string;
+  selectOrganization: (organizationId: string) => string;
 }
 
 const KEY = "farman:session";
 const FAIL_KEY = "farman:loginFailures";
-const LAST_FARM = "farman:lastFarm";
+const LAST_ORGANIZATION = "farman:lastOrganization";
 const SessionContext = createContext<SessionCtx | null>(null);
 
+/**
+ * Agence retenue à la sélection d'une organisation : le siège, ou à défaut la première agence active.
+ * Le choix entre plusieurs agences arrive en phase 3 (PLAN-V2.md).
+ */
+export function defaultAgencyOf(organizationId: string | null): string | null {
+  if (!organizationId) return null;
+  const agencies = getDb().agencies.filter((a) => a.organizationId === organizationId && a.active);
+  return (agencies.find((a) => a.isHeadquarter) ?? agencies[0])?.id ?? null;
+}
+
 /** Where a user lands after authentication (TR-01 step 4). */
-export function landingFor(userId: string, farmId: string | null): string {
+export function landingFor(userId: string, organizationId: string | null): string {
   const db = getDb();
   const user = db.users.find((u) => u.id === userId)!;
   if (user.platformRole === "superadmin") return "/admin";
   const memberships = db.memberships.filter((m) => m.userId === userId && m.active);
-  if (!farmId) {
-    if (memberships.length === 1) return landingFor(userId, memberships[0].farmId);
-    return "/ferme";
+  if (!organizationId) {
+    if (memberships.length === 1) return landingFor(userId, memberships[0].organizationId);
+    return "/organisation";
   }
-  const farm = db.farms.find((f) => f.id === farmId);
-  if (farm?.status === "suspended") return "/acces-suspendu";
-  const m = memberships.find((x) => x.farmId === farmId);
-  if (!m) return "/ferme";
-  return m.role === "owner" ? "/proprietaire/tableau-de-bord" : "/superviseur";
+  const organization = db.organizations.find((f) => f.id === organizationId);
+  if (organization?.status === "suspended") return "/acces-suspendu";
+  const m = memberships.find((x) => x.organizationId === organizationId);
+  if (!m) return "/organisation";
+  return m.role === "business_owner" ? "/proprietaire/tableau-de-bord" : "/agence";
 }
 
 export function SessionProvider({ children }: { children: ReactNode }) {
@@ -60,7 +73,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       try {
         const raw = window.localStorage.getItem(KEY) ?? window.sessionStorage.getItem(KEY);
         const s = raw ? (JSON.parse(raw) as StoredSession) : null;
-        if (s && getDb().users.some((u) => u.id === s.userId)) setSession(s);
+        if (s && getDb().users.some((u) => u.id === s.userId)) {
+          const organizationId = s.organizationId ?? null;
+          setSession({ ...s, organizationId, agencyId: s.agencyId ?? defaultAgencyOf(organizationId) });
+        }
       } catch {
         /* ignore malformed session */
       }
@@ -79,9 +95,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     (db) => {
       if (!session) return {};
       const user = db.users.find((u) => u.id === session.userId);
-      const farm = session.farmId ? db.farms.find((f) => f.id === session.farmId) : undefined;
-      const membership = farm ? db.memberships.find((m) => m.userId === session.userId && m.farmId === farm.id && m.active) : undefined;
-      return { user, farm, membership };
+      const organization = session.organizationId ? db.organizations.find((f) => f.id === session.organizationId) : undefined;
+      const membership = organization ? db.memberships.find((m) => m.userId === session.userId && m.organizationId === organization.id && m.active) : undefined;
+      const agency = organization && session.agencyId ? db.agencies.find((a) => a.id === session.agencyId && a.organizationId === organization.id) : undefined;
+      return { user, organization, membership, agency };
     },
     [session],
   );
@@ -102,11 +119,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       }
       window.localStorage.removeItem(FAIL_KEY);
       const memberships = getDb().memberships.filter((m) => m.userId === user.id && m.active);
-      const last = window.localStorage.getItem(`${LAST_FARM}:${user.id}`);
-      const farmId = memberships.length === 1 ? memberships[0].farmId : null;
-      persist({ userId: user.id, farmId, remember });
+      const last = window.localStorage.getItem(`${LAST_ORGANIZATION}:${user.id}`);
+      const organizationId = memberships.length === 1 ? memberships[0].organizationId : null;
+      persist({ userId: user.id, organizationId, agencyId: defaultAgencyOf(organizationId), remember });
       void last;
-      return { ok: true, next: landingFor(user.id, farmId) };
+      return { ok: true, next: landingFor(user.id, organizationId) };
     },
     [persist],
   );
@@ -114,30 +131,33 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const loginAs = useCallback(
     (userId: string) => {
       const memberships = getDb().memberships.filter((m) => m.userId === userId && m.active);
-      const farmId = memberships.length === 1 ? memberships[0].farmId : null;
-      persist({ userId, farmId, remember: true });
-      return landingFor(userId, farmId);
+      const organizationId = memberships.length === 1 ? memberships[0].organizationId : null;
+      persist({ userId, organizationId, agencyId: defaultAgencyOf(organizationId), remember: true });
+      return landingFor(userId, organizationId);
     },
     [persist],
   );
 
   const logout = useCallback(() => {
-    if (session?.farmId) lockPartition(partitionKey(session.farmId, session.userId));
+    if (session?.organizationId && session.agencyId) lockPartition(partitionKey(session.organizationId, session.agencyId, session.userId));
     persist(null);
   }, [persist, session]);
 
-  const selectFarm = useCallback(
-    (farmId: string) => {
+  const selectOrganization = useCallback(
+    (organizationId: string) => {
       if (!session) return "/connexion";
-      if (session.farmId) lockPartition(partitionKey(session.farmId, session.userId));
-      window.localStorage.setItem(`${LAST_FARM}:${session.userId}`, farmId);
-      persist({ ...session, farmId });
-      return landingFor(session.userId, farmId);
+      if (session.organizationId && session.agencyId) lockPartition(partitionKey(session.organizationId, session.agencyId, session.userId));
+      window.localStorage.setItem(`${LAST_ORGANIZATION}:${session.userId}`, organizationId);
+      persist({ ...session, organizationId, agencyId: defaultAgencyOf(organizationId) });
+      return landingFor(session.userId, organizationId);
     },
     [persist, session],
   );
 
-  const ctx = useMemo<Ctx>(() => ({ userId: session?.userId ?? null, farmId: session?.farmId ?? null }), [session]);
+  const ctx = useMemo<Ctx>(
+    () => ({ userId: session?.userId ?? null, organizationId: session?.organizationId ?? null, agencyId: session?.agencyId ?? null }),
+    [session],
+  );
 
   const value = useMemo<SessionCtx>(() => {
     const user = resolved?.user;
@@ -146,16 +166,17 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       ready,
       session,
       user,
-      farm: resolved?.farm,
+      organization: resolved?.organization,
+      agency: resolved?.agency,
       membership: resolved?.membership,
       role,
       ctx,
       login,
       loginAs,
       logout,
-      selectFarm,
+      selectOrganization,
     };
-  }, [ready, session, resolved, ctx, login, loginAs, logout, selectFarm]);
+  }, [ready, session, resolved, ctx, login, loginAs, logout, selectOrganization]);
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }
@@ -166,6 +187,6 @@ export function useSession() {
   return c;
 }
 
-export function lastFarmOf(userId: string) {
-  return typeof window === "undefined" ? null : window.localStorage.getItem(`${LAST_FARM}:${userId}`);
+export function lastOrganizationOf(userId: string) {
+  return typeof window === "undefined" ? null : window.localStorage.getItem(`${LAST_ORGANIZATION}:${userId}`);
 }

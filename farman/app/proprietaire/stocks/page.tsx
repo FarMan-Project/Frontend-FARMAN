@@ -14,7 +14,7 @@ import { Amount } from "@/components/data/Amount";
 import { useT } from "@/lib/i18n/provider";
 import { owner } from "@/lib/i18n/messages/owner";
 import { common } from "@/lib/i18n/messages/common";
-import { useFarmData } from "@/lib/services/scope";
+import { useOrganizationData } from "@/lib/services/scope";
 import { addDays, formatDate, formatNumber, todayISO } from "@/lib/format";
 import type { Item, ItemCategory, StockLot, StockMovement } from "@/lib/domain/types";
 
@@ -33,10 +33,10 @@ export default function StocksPage() {
   const c = useT(common).m;
   const [cat, setCat] = useState<ItemCategory | "all">("all");
   const [open, setOpen] = useState<Row | null>(null);
-  const data = useFarmData((db, sc) => {
+  const data = useOrganizationData((db, sc) => {
     const today = todayISO();
     const rows: Row[] = db.items
-      .filter((i) => i.farmId === sc.farmId && !i.archived)
+      .filter((i) => i.organizationId === sc.organizationId && !i.archived)
       .map((item) => {
         const b = db.balances.find((x) => x.itemId === item.id);
         const qty = b?.quantity ?? 0;
@@ -44,7 +44,7 @@ export default function StocksPage() {
         const lotWarn = lots.some((l) => l.expiry < today) ? "expired" : lots.some((l) => l.expiry <= addDays(today, 30)) ? "soon" : null;
         return { item, qty, cmp: b?.cmp ?? 0, lots, status: qty <= 0 ? "empty" : qty < item.alertThreshold ? "low" : "ok", lotWarn } as Row;
       });
-    const movements = db.movements.filter((mv) => mv.farmId === sc.farmId);
+    const movements = db.movements.filter((mv) => mv.organizationId === sc.organizationId);
     return { rows, movements };
   });
   if (!data) return <PageSkeleton />;

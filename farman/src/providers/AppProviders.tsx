@@ -6,16 +6,17 @@ import { LanguageProvider } from "@/lib/i18n/provider";
 import { SessionProvider, useSession } from "@/lib/session";
 import { flush } from "@/lib/sync/engine";
 import { useOnline } from "@/lib/sync/network";
-import { loadPartition, partitionKey } from "@/lib/sync/queue";
+import { loadPartition, partitionOf } from "@/lib/sync/queue";
 import { ToastProvider } from "@/components/ui/Toast";
 
 function SyncDriver() {
   const { ctx, ready } = useSession();
   const online = useOnline();
   useEffect(() => {
-    if (!ready || !ctx.farmId || !ctx.userId) return;
+    const p = partitionOf(ctx);
+    if (!ready || !p) return;
     let alive = true;
-    void loadPartition(partitionKey(ctx.farmId, ctx.userId)).then(() => {
+    void loadPartition(p).then(() => {
       if (alive && online) void flush(ctx);
     });
     const t = setInterval(() => {

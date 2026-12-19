@@ -13,7 +13,7 @@ import { Amount } from "@/components/data/Amount";
 import { useT } from "@/lib/i18n/provider";
 import { owner } from "@/lib/i18n/messages/owner";
 import { common, errorText } from "@/lib/i18n/messages/common";
-import { useFarmData } from "@/lib/services/scope";
+import { useOrganizationData } from "@/lib/services/scope";
 import { useCommand } from "@/lib/services/useCommand";
 import { useOnline } from "@/lib/sync/network";
 import { formatMoney, formatNumber, todayISO } from "@/lib/format";
@@ -35,10 +35,10 @@ export function NewSaleView() {
   const [err, setErr] = useState<string | null>(null);
   const [confirm, setConfirm] = useState(false);
   const [cust, setCust] = useState<{ name: string; contact: string; city: string } | null>(null);
-  const data = useFarmData((db, sc) => ({
-    customers: db.customers.filter((x) => x.farmId === sc.farmId),
-    output: db.outputStock.filter((o) => o.farmId === sc.farmId),
-    batches: db.batches.filter((b) => b.farmId === sc.farmId && b.state !== "closed" && b.state !== "planned" && b.currentCount > 0),
+  const data = useOrganizationData((db, sc) => ({
+    customers: db.customers.filter((x) => x.organizationId === sc.organizationId),
+    output: db.outputStock.filter((o) => o.organizationId === sc.organizationId),
+    batches: db.batches.filter((b) => b.organizationId === sc.organizationId && b.state !== "closed" && b.state !== "planned" && b.currentCount > 0),
   }));
   const available = useMemo(() => {
     if (!data) return 0;

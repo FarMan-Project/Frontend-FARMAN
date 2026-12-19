@@ -16,7 +16,7 @@ import { useT } from "@/lib/i18n/provider";
 import { owner } from "@/lib/i18n/messages/owner";
 import { common } from "@/lib/i18n/messages/common";
 import { account } from "@/lib/i18n/messages/account";
-import { useFarmData } from "@/lib/services/scope";
+import { useOrganizationData } from "@/lib/services/scope";
 import { activeBatches, dailySeries, lastEntryByPen } from "@/lib/services/selectors";
 import { useCommand } from "@/lib/services/useCommand";
 import { feedConversion, meanWeightG } from "@/lib/domain/metrics";
@@ -37,14 +37,14 @@ export function DashboardView() {
   const days = [7, 14, 30, 45].includes(Number(filters.jours)) ? Number(filters.jours) : 30;
   const today = todayISO();
 
-  const data = useFarmData(
+  const data = useOrganizationData(
     (db, s) => {
-      const farm = db.farms.find((x) => x.id === s.farmId)!;
-      const lines = db.lines.filter((l) => l.farmId === s.farmId && !l.archived);
-      const allPens = db.pens.filter((p) => p.farmId === s.farmId);
+      const organization = db.organizations.find((x) => x.id === s.organizationId)!;
+      const lines = db.lines.filter((l) => l.organizationId === s.organizationId && !l.archived);
+      const allPens = db.pens.filter((p) => p.organizationId === s.organizationId);
       const scopePens = allPens.filter((p) => (lineId === "all" || p.lineId === lineId) && (penId === "all" || p.id === penId));
       const penSet = new Set(scopePens.map((p) => p.id));
-      const batchOptions = activeBatches(db, s.farmId).filter((b) => penSet.has(b.penId));
+      const batchOptions = activeBatches(db, s.organizationId).filter((b) => penSet.has(b.penId));
       // An unknown or out-of-scope batch id falls back to "all".
       const selected = batchOptions.find((b) => b.id === batchId);
       const batches = selected ? [selected] : batchOptions;
@@ -71,8 +71,8 @@ export function DashboardView() {
       const fcrs = broilers.map((b) => feedConversion(b, db.journal)).filter((x): x is number => x !== null);
       // Filtered view: only sales linked to the batches in scope (output-stock sales have no batch).
       const scoped = lineId !== "all" || penId !== "all" || !!selected;
-      const revenue = db.sales.filter((x) => x.farmId === s.farmId && x.activityDate >= since && (!scoped || (!!x.batchId && ids.has(x.batchId)))).reduce((x, y) => x + y.total, 0);
-      const inputs = db.movements.filter((mv) => mv.farmId === s.farmId && mv.type === "consumption" && mv.activityDate >= since && (!mv.batchId || ids.has(mv.batchId))).reduce((x, mv) => x + -mv.quantity * mv.unitCost, 0);
+      const revenue = db.sales.filter((x) => x.organizationId === s.organizationId && x.activityDate >= since && (!scoped || (!!x.batchId && ids.has(x.batchId)))).reduce((x, y) => x + y.total, 0);
+      const inputs = db.movements.filter((mv) => mv.organizationId === s.organizationId && mv.type === "consumption" && mv.activityDate >= since && (!mv.batchId || ids.has(mv.batchId))).reduce((x, mv) => x + -mv.quantity * mv.unitCost, 0);
       const eggSeries = dailySeries(journal.filter((j) => j.type === "eggs"), days, (e) => e.reduce((x, j) => x + (j.eggsTotal ?? 0), 0), today);
       const mortSeries = dailySeries(journal.filter((j) => j.type === "mortality"), days, (e) => e.reduce((x, j) => x + (j.mortality ?? 0), 0), today).map((r) => ({ ...r, value: r.value ?? 0 }));
       const weightBatch = broilers.sort((a, z) => z.currentCount - a.currentCount)[0];
@@ -81,11 +81,11 @@ export function DashboardView() {
       const late = pens
         .filter((p) => p.state !== "sanitary_break" && batches.some((b) => b.penId === p.id))
         .map((p) => ({ p, last: lastEntryByPen(db, p.id) }))
-        .filter((x) => !x.last || x.last < addDays(today, -farm.settings.lateEntryDays));
+        .filter((x) => !x.last || x.last < addDays(today, -organization.settings.lateEntryDays));
       const recordedToday = pens.filter((p) => batches.some((b) => b.penId === p.id) && lastEntryByPen(db, p.id) === today).length;
       const occupied = pens.filter((p) => batches.some((b) => b.penId === p.id)).length;
       return {
-        farm,
+        organization,
         lines,
         allPens,
         batchOptions,
@@ -111,10 +111,10 @@ export function DashboardView() {
         late,
         recordedToday,
         occupied,
-        alerts: db.alerts.filter((a) => a.farmId === s.farmId && (a.status === "active" || a.status === "acknowledged")).sort((a, z) => (a.severity === "critical" ? -1 : 1) - (z.severity === "critical" ? -1 : 1)),
+        alerts: db.alerts.filter((a) => a.organizationId === s.organizationId && (a.status === "active" || a.status === "acknowledged")).sort((a, z) => (a.severity === "critical" ? -1 : 1) - (z.severity === "critical" ? -1 : 1)),
         names: Object.fromEntries([...db.pens.map((p) => [p.id, p.name]), ...db.batches.map((b) => [b.id, b.code]), ...db.items.map((i) => [i.id, i.name])]),
-        losses: db.losses.filter((x) => x.farmId === s.farmId && x.status === "awaiting_confirmation").map((x) => ({ x, code: db.batches.find((b) => b.id === x.batchId)?.code ?? "—", author: db.users.find((u) => u.id === x.author)?.name ?? "—" })),
-        anomalies: db.anomalies.filter((a) => a.farmId === s.farmId && a.status === "open").sort((a, z) => z.at.localeCompare(a.at)),
+        losses: db.losses.filter((x) => x.organizationId === s.organizationId && x.status === "awaiting_confirmation").map((x) => ({ x, code: db.batches.find((b) => b.id === x.batchId)?.code ?? "—", author: db.users.find((u) => u.id === x.author)?.name ?? "—" })),
+        anomalies: db.anomalies.filter((a) => a.organizationId === s.organizationId && a.status === "open").sort((a, z) => z.at.localeCompare(a.at)),
         now: new Date().toISOString(),
       };
     },
@@ -132,7 +132,7 @@ export function DashboardView() {
     <div>
       <PageHeader
         title={d.title}
-        description={f(d.lead, { farm: data.farm.name, date: formatDate(today) })}
+        description={f(d.lead, { organization: data.organization.name, date: formatDate(today) })}
         actions={
           <>
             <Button href="/proprietaire/stocks/reception" variant="secondary" icon={<PackagePlus className="size-4" />}>

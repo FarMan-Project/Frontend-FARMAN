@@ -36,15 +36,15 @@ export default function ProfilePage() {
     if (user) setV({ name: user.name, email: user.email, phone: user.phone, language: user.language });
   }, [user]);
 
-  const farms = useDb(
+  const organizations = useDb(
     (db) =>
       db.memberships
         .filter((x) => x.userId === user?.id)
-        .map((x) => ({ m: x, f: db.farms.find((ff) => ff.id === x.farmId)! }))
+        .map((x) => ({ m: x, f: db.organizations.find((ff) => ff.id === x.organizationId)! }))
         .filter((x) => x.f),
     [user?.id],
   );
-  const pens = useDb((db) => (role === "supervisor" && ctx.userId && ctx.farmId ? scopePenIds(db, ctx.userId, ctx.farmId).map((id) => db.pens.find((pp) => pp.id === id)!.name) : []), [role, ctx]);
+  const pens = useDb((db) => (role === "agency_manager" && ctx.userId && ctx.organizationId ? scopePenIds(db, ctx.userId, ctx.organizationId).map((id) => db.pens.find((pp) => pp.id === id)!.name) : []), [role, ctx]);
 
   if (!user) return null;
 
@@ -66,7 +66,7 @@ export default function ProfilePage() {
     }
   };
 
-  const rights = role === "owner" ? Object.values(p.ownerRights) : role === "supervisor" ? Object.values(p.supervisorRights) : [p.platformRights];
+  const rights = role === "business_owner" ? Object.values(p.ownerRights) : role === "agency_manager" ? Object.values(p.supervisorRights) : [p.platformRights];
 
   return (
     <div>
@@ -138,29 +138,29 @@ export default function ProfilePage() {
               )}
             </ul>
           </Card>
-          {farms && farms.length > 0 && (
+          {organizations && organizations.length > 0 && (
             <Card>
-              <CardHeader title={p.farms} />
+              <CardHeader title={p.organizations} />
               <table className="w-full text-left text-body-md">
                 <thead className="bg-surface-low text-label-sm uppercase tracking-wider text-on-surface-variant">
                   <tr>
-                    <th className="px-5 py-2.5">{p.farm}</th>
+                    <th className="px-5 py-2.5">{p.organization}</th>
                     <th className="px-5 py-2.5">{p.role}</th>
                     <th className="px-5 py-2.5">{p.status}</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {farms.map(({ m: mb, f: farm }) => (
+                  {organizations.map(({ m: mb, f: organization }) => (
                     <tr key={mb.id} className="border-t border-outline-variant">
                       <td className="px-5 py-3">
-                        <span className="font-semibold">{farm.name}</span>
+                        <span className="font-semibold">{organization.name}</span>
                         <span className="block text-body-sm text-on-surface-variant">
                           {p.since} {formatDate(mb.since)}
                         </span>
                       </td>
                       <td className="px-5 py-3">{c.roles[mb.role]}</td>
                       <td className="px-5 py-3">
-                        {!mb.active ? <StatusPill tone="neutral">—</StatusPill> : farm.status === "active" ? <StatusPill tone="success">{c.farmStatus.active}</StatusPill> : <StatusPill tone="warning">{c.farmStatus[farm.status]}</StatusPill>}
+                        {!mb.active ? <StatusPill tone="neutral">—</StatusPill> : organization.status === "active" ? <StatusPill tone="success">{c.organizationStatus.active}</StatusPill> : <StatusPill tone="warning">{c.organizationStatus[organization.status]}</StatusPill>}
                       </td>
                     </tr>
                   ))}

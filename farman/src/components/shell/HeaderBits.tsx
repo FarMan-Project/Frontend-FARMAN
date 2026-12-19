@@ -27,56 +27,56 @@ export function RoleBadge() {
   const { role } = useSession();
   const { m } = useT(common);
   if (!role) return null;
-  const cls = role === "owner" ? "bg-primary-container text-on-primary-container" : role === "supervisor" ? "bg-secondary-container text-on-secondary-container" : "bg-tertiary-container text-on-tertiary-container";
+  const cls = role === "business_owner" ? "bg-primary-container text-on-primary-container" : role === "agency_manager" ? "bg-secondary-container text-on-secondary-container" : "bg-tertiary-container text-on-tertiary-container";
   return <span className={cn("inline-flex h-6 items-center rounded-full px-2.5 text-label-sm font-semibold", cls)}>{m.roles[role]}</span>;
 }
 
-/** Farm selector: switching reloads the context and isolates local storage. */
-export function FarmSwitcher() {
-  const { farm, session, selectFarm } = useSession();
+/** Organization selector: switching reloads the context and isolates local storage. */
+export function OrganizationSwitcher() {
+  const { organization, session, selectOrganization } = useSession();
   const { m } = useT(shell);
   const c = useT(common).m;
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const ref = useOutside(open, () => setOpen(false));
-  const farms = useDb(
+  const organizations = useDb(
     (db) =>
       db.memberships
         .filter((x) => x.userId === session?.userId && x.active)
-        .map((x) => ({ m: x, f: db.farms.find((f) => f.id === x.farmId)! })),
+        .map((x) => ({ m: x, f: db.organizations.find((f) => f.id === x.organizationId)! })),
     [session?.userId],
   );
-  if (!farm) return null;
+  if (!organization) return null;
   return (
     <div ref={ref} className="relative min-w-0">
       <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-haspopup="menu" className="flex min-w-0 max-w-full items-center gap-2 rounded px-2 py-1 transition-app hover:bg-surface-high">
         <span className="min-w-0 text-left">
-          <span className="block truncate text-label-sm text-on-surface-variant">{m.farm.current}</span>
-          <span className="block truncate font-serif text-headline-sm leading-tight sm:text-headline-md">{farm.name}</span>
+          <span className="block truncate text-label-sm text-on-surface-variant">{m.organization.current}</span>
+          <span className="block truncate font-serif text-headline-sm leading-tight sm:text-headline-md">{organization.name}</span>
         </span>
-        {(farms?.length ?? 0) > 1 && <ChevronDown className="size-4 shrink-0 text-on-surface-variant" />}
+        {(organizations?.length ?? 0) > 1 && <ChevronDown className="size-4 shrink-0 text-on-surface-variant" />}
       </button>
-      {open && (farms?.length ?? 0) > 1 && (
+      {open && (organizations?.length ?? 0) > 1 && (
         <div role="menu" className="absolute left-0 top-14 z-50 w-72 rounded-md border border-outline-variant bg-surface-lowest p-2 shadow-overlay">
-          <p className="px-2 pb-1 text-label-sm text-on-surface-variant">{m.farm.switch}</p>
-          {farms!.map(({ m: mb, f }) => (
+          <p className="px-2 pb-1 text-label-sm text-on-surface-variant">{m.organization.switch}</p>
+          {organizations!.map(({ m: mb, f }) => (
             <button
               key={f.id}
               role="menuitem"
               type="button"
               onClick={() => {
                 setOpen(false);
-                router.push(selectFarm(f.id));
+                router.push(selectOrganization(f.id));
               }}
               className="flex w-full items-center justify-between gap-2 rounded px-2 py-2.5 text-left transition-app hover:bg-surface-low"
             >
               <span>
                 <span className="block font-semibold">{f.name}</span>
                 <span className="block text-body-sm text-on-surface-variant">
-                  {c.roles[mb.role]} · {c.farmStatus[f.status]}
+                  {c.roles[mb.role]} · {c.organizationStatus[f.status]}
                 </span>
               </span>
-              {f.id === farm.id && <Check className="size-4 text-success" />}
+              {f.id === organization.id && <Check className="size-4 text-success" />}
             </button>
           ))}
         </div>
@@ -85,45 +85,45 @@ export function FarmSwitcher() {
   );
 }
 
-/** "Active farm" block of the dark sidebar (Bolt organisation). */
-export function SidebarFarm({ platform }: { platform?: boolean }) {
-  const { farm, session, selectFarm } = useSession();
+/** "Active organization" block of the dark sidebar (Bolt layout). */
+export function SidebarOrganization({ platform }: { platform?: boolean }) {
+  const { organization, session, selectOrganization } = useSession();
   const { m } = useT(shell);
   const c = useT(common).m;
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const ref = useOutside(open, () => setOpen(false));
-  const farms = useDb(
+  const organizations = useDb(
     (db) =>
       db.memberships
         .filter((x) => x.userId === session?.userId && x.active)
-        .map((x) => ({ m: x, f: db.farms.find((f) => f.id === x.farmId)! })),
+        .map((x) => ({ m: x, f: db.organizations.find((f) => f.id === x.organizationId)! })),
     [session?.userId],
   );
   const box = "rounded-md border border-white/15 bg-white/[0.06] p-3";
   if (platform)
     return (
       <div className={box}>
-        <p className="text-label-sm font-semibold uppercase tracking-[0.14em] text-sidebar-muted">{m.farm.platformHint}</p>
-        <p className="mt-1 font-serif text-title-md text-white">{m.farm.platform}</p>
+        <p className="text-label-sm font-semibold uppercase tracking-[0.14em] text-sidebar-muted">{m.organization.platformHint}</p>
+        <p className="mt-1 font-serif text-title-md text-white">{m.organization.platform}</p>
       </div>
     );
-  if (!farm) return null;
-  const many = (farms?.length ?? 0) > 1;
+  if (!organization) return null;
+  const many = (organizations?.length ?? 0) > 1;
   const label = (
     <span className="min-w-0 flex-1 text-left">
-      <span className="block truncate font-serif text-title-md text-white">{farm.name}</span>
+      <span className="block truncate font-serif text-title-md text-white">{organization.name}</span>
       <span className="block font-mono text-label-sm text-sidebar-muted">
-        {farm.city} · FCFA
+        {organization.city} · FCFA
       </span>
     </span>
   );
   return (
     <div ref={ref} className="relative">
       <div className={box}>
-        <p className="text-label-sm font-semibold uppercase tracking-[0.14em] text-sidebar-muted">{m.farm.current}</p>
+        <p className="text-label-sm font-semibold uppercase tracking-[0.14em] text-sidebar-muted">{m.organization.current}</p>
         {many ? (
-          <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-haspopup="menu" aria-label={m.farm.switch} className="mt-1 flex min-h-11 w-full items-center gap-2 rounded transition-app hover:bg-white/[0.06]">
+          <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-haspopup="menu" aria-label={m.organization.switch} className="mt-1 flex min-h-11 w-full items-center gap-2 rounded transition-app hover:bg-white/[0.06]">
             {label}
             <ChevronsUpDown className="size-4 shrink-0 text-sidebar-muted" />
           </button>
@@ -133,25 +133,25 @@ export function SidebarFarm({ platform }: { platform?: boolean }) {
       </div>
       {open && many && (
         <div role="menu" className="absolute inset-x-0 top-full z-50 mt-2 rounded-md border border-outline-variant bg-surface-lowest p-2 text-on-surface shadow-overlay">
-          <p className="px-2 pb-1 text-label-sm text-on-surface-variant">{m.farm.switch}</p>
-          {farms!.map(({ m: mb, f }) => (
+          <p className="px-2 pb-1 text-label-sm text-on-surface-variant">{m.organization.switch}</p>
+          {organizations!.map(({ m: mb, f }) => (
             <button
               key={f.id}
               role="menuitem"
               type="button"
               onClick={() => {
                 setOpen(false);
-                router.push(selectFarm(f.id));
+                router.push(selectOrganization(f.id));
               }}
               className="flex w-full items-center justify-between gap-2 rounded px-2 py-2.5 text-left transition-app hover:bg-surface-low"
             >
               <span>
                 <span className="block font-semibold">{f.name}</span>
                 <span className="block text-body-sm text-on-surface-variant">
-                  {c.roles[mb.role]} · {c.farmStatus[f.status]}
+                  {c.roles[mb.role]} · {c.organizationStatus[f.status]}
                 </span>
               </span>
-              {f.id === farm.id && <Check className="size-4 text-success" />}
+              {f.id === organization.id && <Check className="size-4 text-success" />}
             </button>
           ))}
         </div>
@@ -188,7 +188,7 @@ function initialsOf(name: string) {
 export function NotificationBell() {
   const { session } = useSession();
   const { m, f } = useT(shell);
-  const unread = useDb((db) => db.notifications.filter((n) => n.userId === session?.userId && !n.read && (!session?.farmId || !n.farmId || n.farmId === session.farmId)).length, [session]);
+  const unread = useDb((db) => db.notifications.filter((n) => n.userId === session?.userId && !n.read && (!session?.organizationId || !n.organizationId || n.organizationId === session.organizationId)).length, [session]);
   return (
     <Link href="/notifications" aria-label={`${m.nav.notifications}${unread ? ` · ${f(m.unread, { n: unread })}` : ""}`} className="relative inline-flex size-10 items-center justify-center rounded-full transition-app hover:bg-surface-high">
       <Bell className="size-[18px]" />

@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/Button";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { StatusPill } from "@/components/ui/StatusPill";
-import { FarmStatusPill } from "@/components/data/FarmStatusPill";
+import { OrganizationStatusPill } from "@/components/data/FarmStatusPill";
 import { PageSkeleton } from "@/components/ui/States";
 import { Bars } from "@/components/data/Charts";
 import { useT } from "@/lib/i18n/provider";
@@ -20,22 +20,22 @@ export default function AdminDashboard() {
   // Heure de référence figée au montage (les états de dépendance sont simulés).
   const [now] = useState(() => Date.now());
   const d = m.dashboard;
-  // Metadata only: the platform view never reads farm-scoped farming collections (R1).
-  const data = useDb((db) => ({ farms: db.farms, requests: db.contactRequests, owners: db.users }));
+  // Metadata only: the platform view never reads organization-scoped farming collections (R1).
+  const data = useDb((db) => ({ organizations: db.organizations, requests: db.contactRequests, owners: db.users }));
   if (!data) return <PageSkeleton />;
-  const { farms, requests } = data;
+  const { organizations, requests } = data;
   const since = addDays(todayISO(), -30);
   const months = Array.from({ length: 6 }, (_, i) => {
     const dt = new Date();
     dt.setMonth(dt.getMonth() - (5 - i), 1);
     const key = dt.toISOString().slice(0, 7);
-    return { date: dt.toLocaleDateString(lang === "fr" ? "fr-FR" : "en-GB", { month: "short" }), count: farms.filter((f) => f.createdAt.slice(0, 7) === key).length };
+    return { date: dt.toLocaleDateString(lang === "fr" ? "fr-FR" : "en-GB", { month: "short" }), count: organizations.filter((f) => f.createdAt.slice(0, 7) === key).length };
   });
   const kpis = [
-    { label: d.active, value: farms.filter((f) => f.status === "active").length, icon: <CircleCheck className="size-5" />, tone: "bg-success-container text-on-success-container" },
-    { label: d.suspended, value: farms.filter((f) => f.status === "suspended").length, icon: <PauseCircle className="size-5" />, tone: "bg-error-container text-on-error-container" },
-    { label: d.pending, value: farms.filter((f) => f.status === "pending_owner").length, icon: <Clock className="size-5" />, tone: "bg-warning-container text-on-warning-container" },
-    { label: d.recent, value: farms.filter((f) => f.createdAt.slice(0, 10) >= since).length, icon: <Sparkles className="size-5" />, tone: "bg-primary-container text-on-primary-container" },
+    { label: d.active, value: organizations.filter((f) => f.status === "active").length, icon: <CircleCheck className="size-5" />, tone: "bg-success-container text-on-success-container" },
+    { label: d.suspended, value: organizations.filter((f) => f.status === "suspended").length, icon: <PauseCircle className="size-5" />, tone: "bg-error-container text-on-error-container" },
+    { label: d.pending, value: organizations.filter((f) => f.status === "pending_owner").length, icon: <Clock className="size-5" />, tone: "bg-warning-container text-on-warning-container" },
+    { label: d.recent, value: organizations.filter((f) => f.createdAt.slice(0, 10) >= since).length, icon: <Sparkles className="size-5" />, tone: "bg-primary-container text-on-primary-container" },
   ];
   const deps = [d.core, d.inventory, d.notifications];
   return (
@@ -44,8 +44,8 @@ export default function AdminDashboard() {
         title={d.title}
         description={d.lead}
         actions={
-          <Button href="/admin/fermes/nouvelle" icon={<Plus className="size-4" />}>
-            {d.newFarm}
+          <Button href="/admin/organisations/nouvelle" icon={<Plus className="size-4" />}>
+            {d.newOrganization}
           </Button>
         }
       />
@@ -88,20 +88,20 @@ export default function AdminDashboard() {
         </Card>
         <Card className="lg:col-span-7">
           <CardHeader
-            title={d.recentFarms}
+            title={d.recentOrganizations}
             action={
-              <Link href="/admin/fermes" className="text-label-md font-semibold text-primary hover:underline">
+              <Link href="/admin/organisations" className="text-label-md font-semibold text-primary hover:underline">
                 {d.seeAll}
               </Link>
             }
           />
           <ul className="divide-y divide-outline-variant">
-            {[...farms]
+            {[...organizations]
               .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
               .slice(0, 5)
               .map((f) => (
                 <li key={f.id}>
-                  <Link href={`/admin/fermes/${f.id}`} className="flex items-center gap-3 px-5 py-3.5 transition-app hover:bg-surface-low">
+                  <Link href={`/admin/organisations/${f.id}`} className="flex items-center gap-3 px-5 py-3.5 transition-app hover:bg-surface-low">
                     <Building2 className="size-5 text-on-surface-variant" />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-semibold">{f.name}</span>
@@ -109,7 +109,7 @@ export default function AdminDashboard() {
                         {f.code} · {formatDate(f.createdAt)}
                       </span>
                     </span>
-                    <FarmStatusPill status={f.status} />
+                    <OrganizationStatusPill status={f.status} />
                   </Link>
                 </li>
               ))}
@@ -128,7 +128,7 @@ export default function AdminDashboard() {
                     <span className="ml-auto font-mono text-body-sm font-normal text-on-surface-variant">{formatDate(r.at)}</span>
                   </p>
                   <p className="mt-1 line-clamp-2 text-body-md text-on-surface-variant">
-                    {r.farm} · {r.message}
+                    {r.organization} · {r.message}
                   </p>
                 </li>
               ))}

@@ -23,13 +23,13 @@ export default function RegisterPage() {
   const router = useRouter();
   const requestId = useRef(uid("req"));
   const [step, setStep] = useState(0);
-  const [v, setV] = useState({ name: "", email: "", phone: "", password: "", farmName: "", country: "Cameroun", city: "", language: lang as Lang, terms: false });
+  const [v, setV] = useState({ name: "", email: "", phone: "", password: "", organizationName: "", country: "Cameroun", city: "", language: lang as Lang, terms: false });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const set = (k: keyof typeof v) => (e: { target: { value: string } }) => setV((x) => ({ ...x, [k]: e.target.value }));
 
   const s1 = z.object({ name: z.string().trim().min(2, r.errors.name), email: z.string().trim().email(r.errors.email), password: z.string().min(8, r.errors.password) });
-  const s2 = z.object({ farmName: z.string().trim().min(2, r.errors.farmName), city: z.string().trim().min(2, r.errors.city) });
+  const s2 = z.object({ organizationName: z.string().trim().min(2, r.errors.organizationName), city: z.string().trim().min(2, r.errors.city) });
 
   const validate = (schema: z.ZodTypeAny) => {
     const p = schema.safeParse(v);
@@ -45,8 +45,8 @@ export default function RegisterPage() {
     setBusy(true);
     try {
       await initDb();
-      // Same requestId on a double click: the server returns the same farm (idempotent).
-      const res = await call({ userId: null, farmId: null }, { type: "auth.register", payload: { requestId: requestId.current, name: v.name, email: v.email, phone: v.phone, password: v.password, farmName: v.farmName, country: v.country, city: v.city, language: v.language } });
+      // Same requestId on a double click: the server returns the same organization (idempotent).
+      const res = await call({ userId: null, organizationId: null }, { type: "auth.register", payload: { requestId: requestId.current, name: v.name, email: v.email, phone: v.phone, password: v.password, organizationName: v.organizationName, country: v.country, city: v.city, language: v.language } });
       if (res.status !== "confirmed") {
         setErrors({ form: res.message === "email_taken" ? r.errors.email_taken : r.errors.generic });
         if (res.message === "email_taken") setStep(0);
@@ -55,7 +55,7 @@ export default function RegisterPage() {
       const userId = res.message === "duplicate" ? undefined : res.message;
       if (userId) {
         loginAs(userId);
-        router.push("/proprietaire/organisation?bienvenue=1");
+        router.push("/proprietaire/espaces?bienvenue=1");
       }
     } catch {
       setErrors({ form: r.errors.generic });
@@ -69,7 +69,7 @@ export default function RegisterPage() {
       <h1 className="font-serif text-[2.4rem] font-bold leading-tight sm:text-[2.8rem]">{r.title}</h1>
       <p className="mt-2 text-body-lg text-on-surface-variant">{r.lead}</p>
       <div className="mt-8">
-        <Stepper steps={[r.steps.account, r.steps.farm, r.steps.confirm]} current={step} />
+        <Stepper steps={[r.steps.account, r.steps.organization, r.steps.confirm]} current={step} />
       </div>
       <div className="mt-8 space-y-5">
         {step === 0 && (
@@ -90,8 +90,8 @@ export default function RegisterPage() {
         )}
         {step === 1 && (
           <>
-            <Field label={r.farmName} required error={errors.farmName}>
-              <Input value={v.farmName} onChange={set("farmName")} placeholder="Ferme des Collines" />
+            <Field label={r.organizationName} required error={errors.organizationName}>
+              <Input value={v.organizationName} onChange={set("organizationName")} placeholder="Ferme des Collines" />
             </Field>
             <div className="grid gap-5 sm:grid-cols-2">
               <Field label={r.country}>
@@ -127,8 +127,8 @@ export default function RegisterPage() {
                 <dd className="font-semibold">{v.name}</dd>
                 <dt className="text-on-surface-variant">{r.email}</dt>
                 <dd className="font-semibold">{v.email}</dd>
-                <dt className="text-on-surface-variant">{r.farmName}</dt>
-                <dd className="font-semibold">{v.farmName}</dd>
+                <dt className="text-on-surface-variant">{r.organizationName}</dt>
+                <dd className="font-semibold">{v.organizationName}</dd>
                 <dt className="text-on-surface-variant">{r.city}</dt>
                 <dd className="font-semibold">
                   {v.city}, {v.country}

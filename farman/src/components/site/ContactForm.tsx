@@ -11,7 +11,7 @@ import { initDb } from "@/lib/mock/db";
 export interface ContactLabels {
   name: string;
   contact: string;
-  farm: string;
+  organization: string;
   subject?: string;
   message: string;
   send: string;
@@ -34,7 +34,7 @@ const schema = (l: ContactLabels) =>
 
 /** Shared contact / demo-request form with validation, honeypot anti-spam and network states. */
 export function ContactForm({ labels, kind, subjects, defaultSubject }: { labels: ContactLabels; kind: "contact" | "demo"; subjects?: Record<string, string>; defaultSubject?: string }) {
-  const [values, setValues] = useState({ name: "", contact: "", farm: "", subject: defaultSubject ?? (subjects ? Object.keys(subjects)[0] : "demo"), message: "", website: "" });
+  const [values, setValues] = useState({ name: "", contact: "", organization: "", subject: defaultSubject ?? (subjects ? Object.keys(subjects)[0] : "demo"), message: "", website: "" });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [state, setState] = useState<"idle" | "sending" | "sent" | "error">("idle");
   const set = (k: keyof typeof values) => (e: { target: { value: string } }) => setValues((v) => ({ ...v, [k]: e.target.value }));
@@ -56,7 +56,7 @@ export function ContactForm({ labels, kind, subjects, defaultSubject }: { labels
     setState("sending");
     try {
       await initDb();
-      await call({ userId: null, farmId: null }, { type: "contact.submit", payload: { kind, name: values.name, contact: values.contact, farm: values.farm, subject: subjects?.[values.subject] ?? "Démo", message: values.message } });
+      await call({ userId: null, organizationId: null }, { type: "contact.submit", payload: { kind, name: values.name, contact: values.contact, organization: values.organization, subject: subjects?.[values.subject] ?? "Démo", message: values.message } });
       setState("sent");
     } catch (err) {
       setState(err instanceof OfflineError ? "error" : "error");
@@ -92,8 +92,8 @@ export function ContactForm({ labels, kind, subjects, defaultSubject }: { labels
       <Field label={labels.contact} required error={errors.contact}>
         <Input value={values.contact} onChange={set("contact")} autoComplete="email" />
       </Field>
-      <Field label={labels.farm} className={subjects ? "" : "sm:col-span-2"}>
-        <Input value={values.farm} onChange={set("farm")} autoComplete="organization" />
+      <Field label={labels.organization} className={subjects ? "" : "sm:col-span-2"}>
+        <Input value={values.organization} onChange={set("organization")} autoComplete="organization" />
       </Field>
       {subjects && labels.subject && (
         <Field label={labels.subject}>

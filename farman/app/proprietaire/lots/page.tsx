@@ -14,7 +14,7 @@ import { batchStateTone } from "@/components/lots/LotDetail";
 import { useT } from "@/lib/i18n/provider";
 import { owner } from "@/lib/i18n/messages/owner";
 import { common } from "@/lib/i18n/messages/common";
-import { useFarmData } from "@/lib/services/scope";
+import { useOrganizationData } from "@/lib/services/scope";
 import { batchCosts } from "@/lib/services/selectors";
 import { ageInDays } from "@/lib/domain/rules";
 import { formatAge, formatNumber, todayISO } from "@/lib/format";
@@ -31,9 +31,9 @@ export default function LotsPage() {
   const [voc, setVoc] = useState<Vocation | "all">("all");
   const [state, setState] = useState<BatchState | "all">("all");
   const [page, setPage] = useState(0);
-  const data = useFarmData((db, s) =>
+  const data = useOrganizationData((db, s) =>
     db.batches
-      .filter((b) => b.farmId === s.farmId)
+      .filter((b) => b.organizationId === s.organizationId)
       .map((b) => {
         const costs = batchCosts(db, b);
         return {
@@ -65,7 +65,7 @@ export default function LotsPage() {
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-on-surface-variant" />
           <input value={q} onChange={(e) => (setQ(e.target.value), setPage(0))} placeholder={l.search} className="h-12 w-full rounded border border-outline bg-surface-lowest pl-9 pr-3 focus:border-primary focus:outline-none" />
         </label>
-        <Select value={voc} onChange={(e) => (setVoc(e.target.value as Vocation | "all"), setPage(0))} aria-label={m.organisation.vocation}>
+        <Select value={voc} onChange={(e) => (setVoc(e.target.value as Vocation | "all"), setPage(0))} aria-label={m.spaces.vocation}>
           <option value="all">{l.allVocations}</option>
           {VOCATIONS.map((v) => (
             <option key={v} value={v}>
@@ -100,7 +100,7 @@ export default function LotsPage() {
           )}
           columns={[
             { key: "code", header: l.code, mobileHidden: true, cell: (r) => <span><span className="block font-mono font-semibold">{r.b.code}</span><span className="text-body-sm text-on-surface-variant">{r.b.name}</span></span> },
-            { key: "voc", header: m.organisation.vocation, cell: (r) => c.vocation[r.b.vocation] },
+            { key: "voc", header: m.spaces.vocation, cell: (r) => c.vocation[r.b.vocation] },
             { key: "age", header: l.age, cell: (r) => <span className="font-mono">{formatAge(ageInDays(r.b.hatchDate, today), lang)}</span> },
             { key: "hc", header: l.headcount, align: "right", cell: (r) => <span className="font-mono">{formatNumber(r.b.currentCount, lang)}</span> },
             { key: "cat", header: l.category, cell: (r) => r.cat },

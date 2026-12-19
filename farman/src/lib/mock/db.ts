@@ -3,10 +3,10 @@
 import { get, set, del } from "idb-keyval";
 import { useMemo, useSyncExternalStore } from "react";
 import type { DB } from "@/lib/domain/types";
-import { buildSeed } from "./seed";
+import { buildSeed, SCHEMA_VERSION } from "./seed";
 import { evaluateAllAlerts } from "./alerts";
 
-export const DB_VERSION = 3;
+export const DB_VERSION = SCHEMA_VERSION;
 const KEY = "farman:server:v" + DB_VERSION;
 
 let db: DB | null = null;
