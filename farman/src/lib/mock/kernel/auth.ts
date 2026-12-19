@@ -2,7 +2,7 @@
 import type { Organization } from "@/lib/domain/types";
 import { todayISO } from "@/lib/format";
 import { uid } from "../util";
-import { refuse, createHeadquarters, nextSeq, defaultSettings, defaultUnits, defineHandlers } from "../core";
+import { refuse, createHeadquarters, createProfiles, nextSeq, defaultSettings, defaultUnits, defineHandlers } from "../core";
 import { notifyPlatform, recordLifecycle, requestFields } from "./organizations";
 
 export const authHandlers = defineHandlers({
@@ -38,6 +38,7 @@ export const authHandlers = defineHandlers({
     createHeadquarters(db, organization, now);
     db.memberships.push({ id: uid("mbr"), userId, organizationId, role: "business_owner", active: true, since: todayISO() });
     db.units.push(...defaultUnits(organizationId));
+    createProfiles(db, organization, now);
     notifyPlatform(db, organization, change.id, false);
     return { status: "confirmed", entityId: organizationId, message: userId };
   },

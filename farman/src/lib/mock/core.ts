@@ -1,6 +1,7 @@
 // Socle du serveur simulé : contexte d'appel, refus, périmètre, mouvements de stock et aides communes aux services.
 import type { Agency, Batch, CommitResult, DB, Membership, Organization, Role, StockMovement } from "@/lib/domain/types";
 import { nextCmp } from "@/lib/domain/rules";
+import { cloneDefinition, definitionOf, PROFILE_TEMPLATES, type BreedingProfile } from "@/lib/domain/profiles";
 import { addDays, todayISO } from "@/lib/format";
 import { CITIES } from "@/lib/geo/localities";
 import { findPen, pensOf } from "@/lib/domain/spaces";
@@ -66,6 +67,27 @@ export function createHeadquarters(db: DB, organization: Organization, createdAt
   };
   db.agencies.push(agency);
   return agency;
+}
+
+/**
+ * Copie les profils d'élevage livrés dans une organisation (4a.1). Un profil est activé quand le
+ * type d'activité de l'organisation le prévoit ; le business owner active les autres au besoin.
+ * La version 1 de chaque profil entre dans l'historique.
+ */
+export function createProfiles(db: DB, organization: Organization, at = new Date().toISOString()): BreedingProfile[] {
+  const created = PROFILE_TEMPLATES.map((t): BreedingProfile => ({
+    ...cloneDefinition(t),
+    id: uid("prf"),
+    organizationId: organization.id,
+    version: 1,
+    enabled: t.activityTypes.includes(organization.activityTypeCode),
+    updatedAt: at,
+    updatedBy: null,
+  }));
+  db.profiles.push(...created);
+  for (const p of created)
+    db.profileHistory.push({ id: uid("prv"), profileId: p.id, organizationId: organization.id, version: 1, snapshot: definitionOf(p), summary: "Profil livré par FarMan", at, by: null });
+  return created;
 }
 
 export function headquartersOf(db: DB, organizationId: string): Agency | undefined {

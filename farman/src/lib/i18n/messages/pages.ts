@@ -10,7 +10,7 @@ export const features = defineMessages(
       owner: {
         intro: "Sur ordinateur d’abord, adapté au téléphone : configurer, valoriser, vendre et piloter.",
         modules: {
-          organisation: { title: "Organisation", body: "Lignes par vocation, enclos avec capacité, équipements et état. L’occupation se calcule à partir des lots, jamais saisie à la main." },
+          organisation: { title: "Organisation", body: "Lignes par profil d’élevage, enclos avec capacité, équipements et état. L’occupation se calcule à partir des lots, jamais saisie à la main." },
           lots: { title: "Lots et journal", body: "Fiche complète de chaque lot : effectif, âge en semaines, catégorie, historique, courbes de ponte et de poids." },
           stocks: { title: "Stocks au CMP", body: "Catalogue d’intrants, réceptions avec fournisseur, lots fabricant et péremption. Coût moyen pondéré recalculé à chaque entrée." },
           sales: { title: "Ventes", body: "Vente depuis le stock de sortie ou directement depuis un lot vivant, avec prix négocié et client. Aucune vente en double." },
@@ -60,7 +60,7 @@ export const features = defineMessages(
       owner: {
         intro: "Desktop first, phone-friendly: set up, value, sell and steer.",
         modules: {
-          organisation: { title: "Organisation", body: "Lines by purpose, pens with capacity, equipment and state. Occupancy is computed from batches, never typed in." },
+          organisation: { title: "Organisation", body: "Lines by breeding profile, pens with capacity, equipment and state. Occupancy is computed from batches, never typed in." },
           lots: { title: "Batches and journal", body: "Full record for each batch: headcount, age in weeks, category, history, laying and weight curves." },
           stocks: { title: "Stocks at WAC", body: "Input catalogue, receipts with supplier, manufacturer lots and expiry. Weighted average cost recomputed on every receipt." },
           sales: { title: "Sales", body: "Sell from output stock or directly from a live batch, with negotiated price and customer. No duplicate sales." },
@@ -297,7 +297,7 @@ export const help = defineMessages(
     popular: "Articles",
     categories: { start: "Premiers pas", field: "Terrain", offline: "Hors ligne", stocks: "Stocks", sales: "Ventes", health: "Santé" },
     articles: {
-      a1: { cat: "start", q: "Comment configurer mon organisation ?", a: "Ouvrez Espaces, créez une ligne par vocation (ponte, chair, poussins), puis ajoutez ses enclos avec leur capacité. Ajoutez au moins une catégorie par vocation dans Référentiels : la liste de contrôle passe au vert." },
+      a1: { cat: "start", q: "Comment configurer mon organisation ?", a: "Ouvrez Espaces, créez une ligne par profil d’élevage (ponte, chair, reproducteurs, porc), puis ajoutez ses enclos avec leur capacité. Ajoutez au moins une catégorie par profil utilisé dans Référentiels : la liste de contrôle passe au vert." },
       a2: { cat: "start", q: "Comment inviter un responsable d’agence ?", a: "Dans Équipe, choisissez « Inviter et affecter », saisissez son email ou téléphone et cochez ses enclos ou une ligne entière. Il reçoit un lien d’activation ; s’il a déjà un compte, il est simplement rattaché." },
       a3: { cat: "field", q: "Que faire si je me trompe dans une saisie ?", a: "Une saisie n’est jamais effacée. Une correction tracée (ancienne valeur, nouvelle valeur, motif) est prévue dans la prochaine version ; en attendant, signalez-la au business owner par une observation." },
       a4: { cat: "field", q: "Pourquoi la valeur proposée est-elle en italique ?", a: "C’est la ration de la veille, proposée pour aller plus vite. Elle n’est enregistrée que si vous la confirmez ou la modifiez." },
@@ -324,7 +324,7 @@ export const help = defineMessages(
     popular: "Articles",
     categories: { start: "Getting started", field: "Field", offline: "Offline", stocks: "Stocks", sales: "Sales", health: "Health" },
     articles: {
-      a1: { cat: "start", q: "How do I set up my organization?", a: "Open Spaces, create one line per purpose (layers, broilers, chicks), then add its pens with their capacity. Add at least one category per purpose in Reference data: the checklist turns green." },
+      a1: { cat: "start", q: "How do I set up my organization?", a: "Open Spaces, create one line per breeding profile (layers, broilers, breeders, pigs), then add its pens with their capacity. Add at least one category per profile in use in Reference data: the checklist turns green." },
       a2: { cat: "start", q: "How do I invite an agency manager?", a: "In Team, choose “Invite and assign”, enter their email or phone and tick their pens or a whole line. They receive an activation link; if they already have an account, they are simply attached." },
       a3: { cat: "field", q: "What if I make a mistake in an entry?", a: "An entry is never deleted. A traced correction (old value, new value, reason) is planned for the next version; meanwhile, flag it to the business owner with an observation." },
       a4: { cat: "field", q: "Why is the suggested value in italics?", a: "It is yesterday’s ration, suggested to save time. It is only recorded if you confirm or change it." },

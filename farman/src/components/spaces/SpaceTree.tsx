@@ -19,9 +19,10 @@ import { useScopedData } from "@/lib/services/scope";
 import { useCommand } from "@/lib/services/useCommand";
 import { useSession } from "@/lib/session";
 import { penOccupancy } from "@/lib/domain/rules";
-import { descendantsOf, isPen, vocationOf } from "@/lib/domain/spaces";
+import { descendantsOf, isPen, profileIdOf } from "@/lib/domain/spaces";
 import type { SpacePayload } from "@/lib/mock/commands";
-import { VOCATIONS, type PenState, type PenType, type PhysicalSpace, type Vocation } from "@/lib/domain/types";
+import type { PenState, PenType, PhysicalSpace } from "@/lib/domain/types";
+import { spaceTermOf, textIn, type BreedingProfile } from "@/lib/domain/profiles";
 
 const PEN_TYPES: PenType[] = ["closed", "open", "brooder", "incubator"];
 const PEN_STATES: PenState[] = ["active", "sanitary_break", "out_of_service"];
@@ -40,7 +41,7 @@ function payloadOf(s: PhysicalSpace, over: Partial<SpacePayload> = {}): SpacePay
     spaceType: s.spaceType,
     name: s.name,
     description: s.description,
-    vocation: s.vocation,
+    profileId: s.profileId,
     active: s.active,
     pen: isPen(s) ? { type: s.type, capacity: s.capacity, unit: s.unit, equipment: s.equipment, state: s.state, version: s.version } : undefined,
     ...over,
@@ -59,8 +60,8 @@ interface Draft {
   spaceType: Kind;
 }
 
-function SpaceDrawer({ draft, agencyId, spaces, onClose }: { draft: Draft; agencyId: string; spaces: PhysicalSpace[]; onClose: () => void }) {
-  const { m, f } = useT(org);
+function SpaceDrawer({ draft, agencyId, spaces, profiles, onClose }: { draft: Draft; agencyId: string; spaces: PhysicalSpace[]; profiles: BreedingProfile[]; onClose: () => void }) {
+  const { m, f, lang } = useT(org);
   const t = m.tree;
   const o = useT(owner).m.spaces;
   const c = useT(common).m;
@@ -71,7 +72,7 @@ function SpaceDrawer({ draft, agencyId, spaces, onClose }: { draft: Draft; agenc
     parentSpaceId: s?.parentSpaceId ?? draft.parentSpaceId ?? "",
     name: s?.name ?? "",
     description: s?.description ?? "",
-    vocation: (s?.vocation ?? "") as Vocation | "",
+    profileId: s?.profileId ?? "",
     type: (pen?.type ?? "closed") as PenType,
     capacity: pen ? String(pen.capacity) : "",
     unit: (pen?.unit ?? "birds") as "birds" | "eggs",
@@ -84,7 +85,14 @@ function SpaceDrawer({ draft, agencyId, spaces, onClose }: { draft: Draft; agenc
   const banned = new Set(s ? [s.id, ...descendantsOf({ spaces }, s.id).map((d) => d.id)] : []);
   const parents = spaces.filter((x) => !isPen(x) && x.active && !banned.has(x.id) && (kind === "pen" || x.spaceType === "building"));
   const parent = spaces.find((x) => x.id === v.parentSpaceId);
-  const inherited = parent ? vocationOf({ spaces }, parent) : undefined;
+  const inheritedId = parent ? profileIdOf({ spaces }, parent) : undefined;
+  const nameOf = (id: string) => {
+    const x = profiles.find((p) => p.id === id);
+    return x ? textIn(x.name, lang) : "—";
+  };
+  const inherited = inheritedId ? nameOf(inheritedId) : undefined;
+  // Profils proposés : ceux activés, plus celui déjà posé sur l'espace.
+  const choices = profiles.filter((p) => p.enabled || p.id === s?.profileId);
   const stateChanged = !!pen && v.state !== pen.state;
 
   const save = async () => {
@@ -95,7 +103,7 @@ function SpaceDrawer({ draft, agencyId, spaces, onClose }: { draft: Draft; agenc
       spaceType: kind,
       name: v.name,
       description: v.description,
-      vocation: v.vocation || undefined,
+      profileId: v.profileId || undefined,
       active: s?.active,
       pen:
         kind === "pen"
@@ -149,13 +157,13 @@ function SpaceDrawer({ draft, agencyId, spaces, onClose }: { draft: Draft; agenc
             ))}
           </Select>
         </Field>
-        <Field label={t.vocation} required={kind === "line"} hint={inherited && !v.vocation ? f(t.inherit, { v: c.vocation[inherited] }) : undefined}>
-          <Select value={v.vocation} onChange={(e) => setV({ ...v, vocation: e.target.value as Vocation | "" })}>
-            {kind !== "line" && <option value="">{inherited ? f(t.inherit, { v: c.vocation[inherited] }) : t.noVocation}</option>}
-            {kind === "line" && !v.vocation && <option value="">{t.noVocation}</option>}
-            {VOCATIONS.map((x) => (
-              <option key={x} value={x}>
-                {c.vocation[x]}
+        <Field label={t.profile} required={kind === "line"} hint={inherited && !v.profileId ? f(t.inherit, { v: inherited }) : undefined}>
+          <Select value={v.profileId} onChange={(e) => setV({ ...v, profileId: e.target.value })}>
+            {kind !== "line" && <option value="">{inherited ? f(t.inherit, { v: inherited }) : t.noProfile}</option>}
+            {kind === "line" && !v.profileId && <option value="">{t.noProfile}</option>}
+            {choices.map((x) => (
+              <option key={x.id} value={x.id}>
+                {textIn(x.name, lang)}
               </option>
             ))}
           </Select>
@@ -218,7 +226,7 @@ function SpaceDrawer({ draft, agencyId, spaces, onClose }: { draft: Draft; agenc
  * le responsable dans celles qu'il dirige. Le serveur simulé refait chaque contrôle.
  */
 export function SpaceTree({ lotHref }: { lotHref: string }) {
-  const { m, f } = useT(org);
+  const { m, f, lang } = useT(org);
   const t = m.tree;
   const o = useT(owner).m.spaces;
   const c = useT(common).m;
@@ -235,16 +243,18 @@ export function SpaceTree({ lotHref }: { lotHref: string }) {
         .filter((a) => s.agencyIds.includes(a.id) && a.status === "active")
         .sort((a, b) => Number(b.isHeadquarter) - Number(a.isHeadquarter) || a.name.localeCompare(b.name, "fr"));
       const agency = agencies.find((a) => a.id === picked) ?? agencies.find((a) => a.id === ctx.agencyId) ?? agencies[0];
-      if (!agency) return { agencies, agency: undefined, spaces: [], batches: [] };
+      const profiles = db.profiles.filter((x) => x.organizationId === s.organizationId);
+      if (!agency) return { agencies, agency: undefined, spaces: [], batches: [], profiles };
       const spaces = db.spaces.filter((x) => x.agencyId === agency.id).sort((a, b) => a.code.localeCompare(b.code));
       const ids = new Set(spaces.map((x) => x.id));
       const batches = db.batches.filter((b) => ids.has(b.penId) && b.state !== "closed");
-      return { agencies, agency, spaces, batches };
+      return { agencies, agency, spaces, batches, profiles };
     },
     [picked, ctx.agencyId],
   );
   if (!data) return <PageSkeleton />;
-  const { agencies, agency, spaces, batches } = data;
+  const { agencies, agency, spaces, batches, profiles } = data;
+  const profileOf = (x: PhysicalSpace) => profiles.find((p) => p.id === profileIdOf({ spaces }, x));
   if (!agency) return <EmptyState title={t.noAgency} />;
   const depot = agency.agencyType === "depot";
   const visible = spaces.filter((x) => showArchived || x.active);
@@ -280,7 +290,7 @@ export function SpaceTree({ lotHref }: { lotHref: string }) {
             <div>
               <p className="font-serif text-headline-sm">{pen.name}</p>
               <p className="text-body-sm text-on-surface-variant">
-                <span className="font-mono">{pen.code}</span> · {c.penType[pen.type]}
+                {spaceTermOf(profileOf(pen), lang, t.kinds.pen)} · <span className="font-mono">{pen.code}</span> · {c.penType[pen.type]}
               </p>
             </div>
             {pen.active ? <PenStatePill state={pen.state} /> : <StatusPill tone="neutral">{t.archived}</StatusPill>}
@@ -318,7 +328,7 @@ export function SpaceTree({ lotHref }: { lotHref: string }) {
     const kids = childrenOf(g.id);
     const groups = kids.filter((x) => !isPen(x));
     const pens = kids.filter(isPen);
-    const voc = vocationOf({ spaces }, g);
+    const prof = profileOf(g);
     return (
       <section key={g.id} aria-labelledby={`space-${g.id}`} className={cn(!g.active && "opacity-60")}>
         <div className="mb-3 flex flex-wrap items-end justify-between gap-3 border-b border-outline-variant pb-3">
@@ -330,7 +340,7 @@ export function SpaceTree({ lotHref }: { lotHref: string }) {
               </h3>
               <p className="text-body-md text-on-surface-variant">
                 {t.kinds[g.spaceType]} · <span className="font-mono">{g.code}</span>
-                {voc && ` · ${g.vocation ? c.vocation[voc] : f(t.inherit, { v: c.vocation[voc] })}`}
+                {prof && ` · ${g.profileId ? textIn(prof.name, lang) : f(t.inherit, { v: textIn(prof.name, lang) })}`}
                 {pens.length > 0 && ` · ${f(o.pens, { n: pens.length })}`}
                 {g.description && ` · ${g.description}`}
                 {!g.active && ` · ${t.archived}`}
@@ -390,7 +400,7 @@ export function SpaceTree({ lotHref }: { lotHref: string }) {
           {roots.filter((x) => !isPen(x)).map(groupNode)}
         </div>
       )}
-      {draft && <SpaceDrawer key={draft.space?.id ?? `new-${draft.spaceType}-${draft.parentSpaceId ?? "root"}`} draft={draft} agencyId={agency.id} spaces={spaces} onClose={() => setDraft(null)} />}
+      {draft && <SpaceDrawer key={draft.space?.id ?? `new-${draft.spaceType}-${draft.parentSpaceId ?? "root"}`} draft={draft} agencyId={agency.id} spaces={spaces} profiles={profiles} onClose={() => setDraft(null)} />}
       <Modal
         open={!!archive}
         onClose={() => setArchive(null)}

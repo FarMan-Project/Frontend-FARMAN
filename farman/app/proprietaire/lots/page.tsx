@@ -18,7 +18,8 @@ import { useScopedData } from "@/lib/services/scope";
 import { batchCosts } from "@/lib/services/selectors";
 import { ageInDays } from "@/lib/domain/rules";
 import { formatAge, formatNumber, todayISO } from "@/lib/format";
-import { VOCATIONS, type BatchState, type Vocation } from "@/lib/domain/types";
+import type { BatchState } from "@/lib/domain/types";
+import { textIn } from "@/lib/domain/profiles";
 import { findPen } from "@/lib/domain/spaces";
 
 const PAGE = 10;
@@ -29,7 +30,7 @@ export default function LotsPage() {
   const c = useT(common).m;
   const router = useRouter();
   const [q, setQ] = useState("");
-  const [voc, setVoc] = useState<Vocation | "all">("all");
+  const [voc, setVoc] = useState<string>("all");
   const [state, setState] = useState<BatchState | "all">("all");
   const [page, setPage] = useState(0);
   const data = useScopedData((db, s) =>
@@ -40,15 +41,18 @@ export default function LotsPage() {
         return {
           b,
           pen: findPen(db, b.penId)?.name ?? "—",
+          profile: db.profiles.find((x) => x.id === b.profileId),
           cat: db.categories.find((x) => x.id === b.categoryId)?.name ?? "—",
           result: costs.sales - costs.inputs - (costs.purchase ?? 0),
         };
       }),
   );
+  // Filtre : les profils activés et ceux des lots déjà installés.
+  const profiles = useScopedData((db, s) => db.profiles.filter((x) => x.organizationId === s.organizationId && (x.enabled || db.batches.some((b) => b.profileId === x.id))));
   const rows = useMemo(
     () =>
       (data ?? [])
-        .filter((r) => (voc === "all" || r.b.vocation === voc) && (state === "all" || r.b.state === state))
+        .filter((r) => (voc === "all" || r.b.profileId === voc) && (state === "all" || r.b.state === state))
         .filter((r) => !q.trim() || `${r.b.code} ${r.b.name}`.toLowerCase().includes(q.trim().toLowerCase()))
         .sort((a, z) => a.b.code.localeCompare(z.b.code)),
     [data, voc, state, q],
@@ -66,11 +70,11 @@ export default function LotsPage() {
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-on-surface-variant" />
           <input value={q} onChange={(e) => (setQ(e.target.value), setPage(0))} placeholder={l.search} className="h-12 w-full rounded border border-outline bg-surface-lowest pl-9 pr-3 focus:border-primary focus:outline-none" />
         </label>
-        <Select value={voc} onChange={(e) => (setVoc(e.target.value as Vocation | "all"), setPage(0))} aria-label={m.spaces.vocation}>
-          <option value="all">{l.allVocations}</option>
-          {VOCATIONS.map((v) => (
-            <option key={v} value={v}>
-              {c.vocation[v]}
+        <Select value={voc} onChange={(e) => (setVoc(e.target.value), setPage(0))} aria-label={m.spaces.profile}>
+          <option value="all">{l.allProfiles}</option>
+          {(profiles ?? []).map((x) => (
+            <option key={x.id} value={x.id}>
+              {textIn(x.name, lang)}
             </option>
           ))}
         </Select>
@@ -101,7 +105,7 @@ export default function LotsPage() {
           )}
           columns={[
             { key: "code", header: l.code, mobileHidden: true, cell: (r) => <span><span className="block font-mono font-semibold">{r.b.code}</span><span className="text-body-sm text-on-surface-variant">{r.b.name}</span></span> },
-            { key: "voc", header: m.spaces.vocation, cell: (r) => c.vocation[r.b.vocation] },
+            { key: "voc", header: m.spaces.profile, cell: (r) => (r.profile ? textIn(r.profile.name, lang) : "—") },
             { key: "age", header: l.age, cell: (r) => <span className="font-mono">{formatAge(ageInDays(r.b.hatchDate, today), lang)}</span> },
             { key: "hc", header: l.headcount, align: "right", cell: (r) => <span className="font-mono">{formatNumber(r.b.currentCount, lang)}</span> },
             { key: "cat", header: l.category, cell: (r) => r.cat },

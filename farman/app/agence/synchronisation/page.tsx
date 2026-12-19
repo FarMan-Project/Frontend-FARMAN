@@ -15,22 +15,31 @@ import { useSession } from "@/lib/session";
 import { flush } from "@/lib/sync/engine";
 import { formatDate, formatTime } from "@/lib/format";
 import type { OpStatus } from "@/lib/sync/queue";
+import { useDb } from "@/lib/mock/db";
+import { textIn } from "@/lib/domain/profiles";
 
 export default function SyncQueuePage() {
-  const { m, f } = useT(sup);
+  const { m, f, lang } = useT(sup);
   const q = m.queue;
   const c = useT(common).m;
   const { ctx } = useSession();
   const { ops, online, lastSuccess } = useSyncState();
   const [open, setOpen] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const profiles = useDb((d) => d.profiles) ?? [];
   const count = (s: OpStatus[]) => ops.filter((o) => s.includes(o.status)).length;
   const tone: Record<OpStatus, Tone> = { pending: "pending", sending: "info", confirmed: "success", conflict: "warning", rejected: "error" };
   const describe = (o: (typeof ops)[number]) => {
     const cmd = o.command;
-    if (cmd.type === "journal.record") return `${c.journalType[cmd.payload.type]} · ${formatDate(cmd.payload.activityDate)}`;
+    if (cmd.type === "journal.record") {
+      const measure = cmd.payload.measureCode && profiles.flatMap((p) => p.measures).find((x) => x.code === cmd.payload.measureCode);
+      return `${measure ? textIn(measure.label, lang) : c.journalType[cmd.payload.type]} · ${formatDate(cmd.payload.activityDate)}`;
+    }
     if (cmd.type === "loss.declare") return `${c.lossType[cmd.payload.lossType]} · ${cmd.payload.quantity}`;
-    if (cmd.type === "batch.install") return `${cmd.payload.count} · ${c.vocation[cmd.payload.vocation]}`;
+    if (cmd.type === "batch.install") {
+      const profile = profiles.find((p) => p.id === cmd.payload.profileId);
+      return `${cmd.payload.count} · ${profile ? textIn(profile.name, lang) : ""}`;
+    }
     if (cmd.type === "health.act") return formatDate(cmd.payload.activityDate);
     return "";
   };

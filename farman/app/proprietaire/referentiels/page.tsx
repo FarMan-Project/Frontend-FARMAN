@@ -14,13 +14,14 @@ import { owner } from "@/lib/i18n/messages/owner";
 import { common } from "@/lib/i18n/messages/common";
 import { useScopedData } from "@/lib/services/scope";
 import { useCommand } from "@/lib/services/useCommand";
-import { VOCATIONS, type Breed, type Category, type Dimension, type LossCause, type LossType, type Unit, type Vocation } from "@/lib/domain/types";
+import type { Breed, Category, Dimension, LossCause, LossType, Unit } from "@/lib/domain/types";
+import { textIn } from "@/lib/domain/profiles";
 
 type Tab = "categories" | "breeds" | "units" | "causes";
 const LOSS_TYPES: LossType[] = ["birds", "eggs_broken", "spoiled_input", "theft"];
 
 export default function ReferentialsPage() {
-  const { m } = useT(owner);
+  const { m, lang } = useT(owner);
   const r = m.referentials;
   const c = useT(common).m;
   const { run, busy } = useCommand();
@@ -32,8 +33,14 @@ export default function ReferentialsPage() {
     breeds: db.breeds.filter((x) => x.organizationId === s.organizationId && !x.archived),
     units: db.units.filter((x) => x.organizationId === s.organizationId),
     causes: db.lossCauses.filter((x) => x.organizationId === s.organizationId && !x.archived),
+    profiles: db.profiles.filter((x) => x.organizationId === s.organizationId),
   }));
   if (!data) return <PageSkeleton />;
+  const profileName = (id: string) => {
+    const x = data.profiles.find((p) => p.id === id);
+    return x ? textIn(x.name, lang) : "—";
+  };
+  const profileRank = (id: string) => data.profiles.findIndex((p) => p.id === id);
 
   const open = (t: Tab, item?: Category | Breed | LossCause) => {
     setDrawer({ tab: t, item });
@@ -41,7 +48,7 @@ export default function ReferentialsPage() {
     setForm({
       name: it?.name ?? "",
       label: it?.label ?? "",
-      vocation: it?.vocation ?? "layer_eggs",
+      profileId: it?.profileId ?? data.profiles.find((p) => p.enabled)?.id ?? "",
       minAge: it?.minAgeDays !== undefined ? String(it.minAgeDays) : "",
       maxAge: it?.maxAgeDays !== undefined ? String(it.maxAgeDays) : "",
       minW: it?.minWeightG !== undefined ? String(it.minWeightG) : "",
@@ -60,9 +67,9 @@ export default function ReferentialsPage() {
     const num = (k: string) => (form[k] === "" ? undefined : Number(form[k]));
     const cmd =
       drawer.tab === "categories"
-        ? ({ type: "category.save", payload: { id, name: String(form.name), vocation: form.vocation as Vocation, minAgeDays: num("minAge") ?? 0, maxAgeDays: num("maxAge") ?? 0, minWeightG: num("minW"), maxWeightG: num("maxW") } } as const)
+        ? ({ type: "category.save", payload: { id, name: String(form.name), profileId: String(form.profileId), minAgeDays: num("minAge") ?? 0, maxAgeDays: num("maxAge") ?? 0, minWeightG: num("minW"), maxWeightG: num("maxW") } } as const)
         : drawer.tab === "breeds"
-          ? ({ type: "breed.save", payload: { id, name: String(form.name), vocation: form.vocation as Vocation } } as const)
+          ? ({ type: "breed.save", payload: { id, name: String(form.name), profileId: String(form.profileId) } } as const)
           : drawer.tab === "units"
             ? ({ type: "unit.save", payload: { code: String(form.code), label: String(form.label), dimension: form.dimension as Dimension, toBase: Number(form.factor) } } as const)
             : ({ type: "cause.save", payload: { id, label: String(form.label), appliesTo: form.appliesTo as LossType[] } } as const);
@@ -73,11 +80,11 @@ export default function ReferentialsPage() {
   const archiveItem = (t: Tab, item: Category | Breed | LossCause) => {
     if (t === "categories") {
       const x = item as Category;
-      return run({ type: "category.save", payload: { id: x.id, name: x.name, vocation: x.vocation, minAgeDays: x.minAgeDays, maxAgeDays: x.maxAgeDays, archived: true } }, { success: r.saved });
+      return run({ type: "category.save", payload: { id: x.id, name: x.name, profileId: x.profileId, minAgeDays: x.minAgeDays, maxAgeDays: x.maxAgeDays, archived: true } }, { success: r.saved });
     }
     if (t === "breeds") {
       const x = item as Breed;
-      return run({ type: "breed.save", payload: { id: x.id, name: x.name, vocation: x.vocation, archived: true } }, { success: r.saved });
+      return run({ type: "breed.save", payload: { id: x.id, name: x.name, profileId: x.profileId, archived: true } }, { success: r.saved });
     }
     const x = item as LossCause;
     return run({ type: "cause.save", payload: { id: x.id, label: x.label, appliesTo: x.appliesTo, archived: true } }, { success: r.saved });
@@ -120,12 +127,12 @@ export default function ReferentialsPage() {
         <>
           <p className="mb-4 text-body-md text-on-surface-variant">{r.versionHint}</p>
           <ResponsiveTable<Category>
-            rows={[...data.categories].sort((a, b) => a.vocation.localeCompare(b.vocation) || a.minAgeDays - b.minAgeDays)}
+            rows={[...data.categories].sort((a, b) => profileRank(a.profileId) - profileRank(b.profileId) || a.minAgeDays - b.minAgeDays)}
             rowKey={(x) => x.id}
             mobileTitle={(x) => x.name}
             columns={[
               { key: "name", header: r.name, mobileHidden: true, cell: (x) => <span className="font-semibold">{x.name}</span> },
-              { key: "voc", header: r.vocation, cell: (x) => c.vocation[x.vocation] },
+              { key: "voc", header: r.profile, cell: (x) => profileName(x.profileId) },
               { key: "age", header: r.age, cell: (x) => <span className="font-mono">{x.minAgeDays} – {x.maxAgeDays >= 9999 ? "∞" : x.maxAgeDays}</span> },
               { key: "w", header: r.weight, cell: (x) => <span className="font-mono">{x.minWeightG !== undefined ? `${x.minWeightG} – ${x.maxWeightG ?? "∞"}` : "—"}</span> },
               { key: "v", header: r.version, cell: (x) => <span className="font-mono">v{x.version}</span> },
@@ -141,7 +148,7 @@ export default function ReferentialsPage() {
           mobileTitle={(x) => x.name}
           columns={[
             { key: "name", header: r.name, mobileHidden: true, cell: (x) => <span className="font-semibold">{x.name}</span> },
-            { key: "voc", header: r.vocation, cell: (x) => c.vocation[x.vocation] },
+            { key: "voc", header: r.profile, cell: (x) => profileName(x.profileId) },
             { key: "a", header: "", cell: (x) => actions("breeds", x) },
           ]}
         />
@@ -197,13 +204,15 @@ export default function ReferentialsPage() {
                 <Field label={r.name} required>
                   <Input value={String(form.name)} onChange={s("name")} />
                 </Field>
-                <Field label={r.vocation}>
-                  <Select value={String(form.vocation)} onChange={s("vocation")}>
-                    {VOCATIONS.map((v) => (
-                      <option key={v} value={v}>
-                        {c.vocation[v]}
-                      </option>
-                    ))}
+                <Field label={r.profile}>
+                  <Select value={String(form.profileId)} onChange={s("profileId")}>
+                    {data.profiles
+                      .filter((p) => p.enabled || p.id === form.profileId)
+                      .map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {textIn(p.name, lang)}
+                        </option>
+                      ))}
                   </Select>
                 </Field>
               </>

@@ -20,7 +20,7 @@ import { account } from "@/lib/i18n/messages/account";
 import { useScopedData } from "@/lib/services/scope";
 import { activeBatches, dailySeries, lastEntryByPen } from "@/lib/services/selectors";
 import { useCommand } from "@/lib/services/useCommand";
-import { feedConversion, meanWeightG } from "@/lib/domain/metrics";
+import { indicator, meanWeightG } from "@/lib/domain/metrics";
 import { penOccupancy } from "@/lib/domain/rules";
 import { ancestorsOf, groupsOf, pensOf } from "@/lib/domain/spaces";
 import { addDays, formatDate, formatMoney, formatNumber, formatTime, todayISO } from "@/lib/format";
@@ -61,8 +61,9 @@ export function DashboardView() {
       const since = addDays(today, -(days - 1));
       const journal = db.journal.filter((j) => ids.has(j.batchId));
       const periodJ = journal.filter((j) => j.activityDate >= since);
-      // Laying: last day with egg data for layer batches.
-      const layers = batches.filter((b) => b.vocation === "layer_eggs" && b.state === "in_production");
+      // Ponte : dernier jour avec une collecte, pour les lots dont le profil suit le taux de ponte.
+      const profileOf = (b: (typeof batches)[number]) => db.profiles.find((x) => x.id === b.profileId);
+      const layers = batches.filter((b) => profileOf(b)?.indicators.includes("laying_rate") && b.state === "in_production");
       const layerIds = new Set(layers.map((b) => b.id));
       const eggDates = journal.filter((j) => j.type === "eggs" && layerIds.has(j.batchId)).map((j) => j.activityDate).sort();
       const lastEggDay = eggDates[eggDates.length - 1] ?? null;
@@ -75,8 +76,9 @@ export function DashboardView() {
       const feedLast = lastFeedDay ? journal.filter((j) => j.type === "feed" && j.activityDate === lastFeedDay).reduce((x, j) => x + (j.feedKg ?? 0), 0) : null;
       const fedBatches = lastFeedDay ? new Set(journal.filter((j) => j.type === "feed" && j.activityDate === lastFeedDay).map((j) => j.batchId)) : new Set();
       const fedBirds = batches.filter((b) => fedBatches.has(b.id)).reduce((x, b) => x + b.currentCount, 0);
-      const broilers = batches.filter((b) => b.vocation === "broiler");
-      const fcrs = broilers.map((b) => feedConversion(b, db.journal)).filter((x): x is number => x !== null);
+      // Indice de consommation moyen des lots de volaille qui le suivent (on ne mélange pas les espèces).
+      const broilers = batches.filter((b) => profileOf(b)?.species === "poultry" && profileOf(b)?.indicators.includes("fcr"));
+      const fcrs = broilers.map((b) => indicator("fcr", { batch: b, journal: db.journal, profile: profileOf(b)!, date: today })).filter((x): x is number => x !== null);
       // Filtered view: only sales linked to the batches in scope (output-stock sales have no batch).
       const scoped = lineId !== "all" || penId !== "all" || !!selected;
       const revenue = db.sales.filter((x) => x.organizationId === s.organizationId && x.activityDate >= since && inAgency(x.agencyId) && (!scoped || (!!x.batchId && ids.has(x.batchId)))).reduce((x, y) => x + y.total, 0);

@@ -1,6 +1,7 @@
 // Journal d'élevage quotidien (FarMan, /farman-api/journal-entries).
 import type { CommitResult, DB, Role } from "@/lib/domain/types";
 import { eggsBalanced } from "@/lib/domain/rules";
+import { profileById } from "@/lib/domain/profiles";
 import type { JournalPayload } from "../commands";
 import { uid } from "../util";
 import { refuse, anomaly, applyMovement, addOutput, batchEvent, requireBatchInScope, withinWindow, defineHandlers, type Ctx } from "../core";
@@ -8,6 +9,12 @@ import { refuse, anomaly, applyMovement, addOutput, batchEvent, requireBatchInSc
 function recordJournal(db: DB, ctx: Ctx, role: Role, operationId: string, p: JournalPayload): CommitResult {
   const batch = requireBatchInScope(db, ctx, role, p.batchId);
   withinWindow(db, ctx.organizationId!, p.activityDate);
+  // 4a.3 : seules les mesures actives du profil du lot se saisissent, dans les états prévus.
+  const profile = profileById(db, batch.profileId);
+  const code = p.type === "measure" ? p.measureCode : p.type;
+  const measure = profile?.measures.find((x) => x.code === code && (p.type === "measure" ? x.kind === "number" : x.kind === p.type));
+  if (!measure || !measure.active) return refuse("measure_not_in_profile");
+  if (measure.states && !measure.states.includes(batch.state)) refuse("measure_not_available");
   const base = {
     id: uid("jr"),
     organizationId: ctx.organizationId!,
@@ -76,6 +83,13 @@ function recordJournal(db: DB, ctx: Ctx, role: Role, operationId: string, p: Jou
       if (!p.note || !p.note.trim()) refuse("note_required");
       db.journal.push({ ...base, note: p.note!.trim() });
       break;
+    case "measure": {
+      const v = p.value;
+      if (v === undefined || !Number.isFinite(v)) refuse("invalid_quantity");
+      if ((measure.min !== undefined && v! < measure.min) || (measure.max !== undefined && v! > measure.max)) refuse("value_out_of_range");
+      db.journal.push({ ...base, measureCode: measure.code, value: v, note: p.note?.trim() || undefined });
+      break;
+    }
   }
   return { status: "confirmed", entityId: base.id, anomaly: anomalyMsg };
 }

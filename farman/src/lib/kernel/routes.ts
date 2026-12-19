@@ -107,16 +107,21 @@ export const COMMAND_ROUTES = {
       { target: "kernel", method: "post", path: `${ORG}/agencies/{agencyId}/physical-spaces`, body: "CreatePhysicalSpaceRequest", when: "création : parentSpaceId, code, name, spaceType, levelNumber, capacity" },
       { target: "farman", method: "patch", path: "/farman-api/physical-spaces/{spaceId}", when: "modification, déplacement dans l'arbre, archivage, état et équipements d'un enclos" },
     ],
-    gap: "Le Kernel crée des espaces physiques mais n'expose ni modification, ni déplacement, ni archivage ; l'état (vide sanitaire, hors service), la vocation et les équipements sont propres à FarMan.",
+    gap: "Le Kernel crée des espaces physiques mais n'expose ni modification, ni déplacement, ni archivage ; l'état (vide sanitaire, hors service), le profil d'élevage et les équipements sont propres à FarMan.",
   },
   "category.save": {
     coverage: "farman",
     operations: [{ target: "farman", method: "post", path: "/farman-api/categories" }],
-    note: "Deviendra un stade du profil d'élevage (phase 4).",
+    note: "Une catégorie est un stade d'un profil d'élevage (profileId).",
   },
   "breed.save": {
     coverage: "farman",
     operations: [{ target: "farman", method: "post", path: "/farman-api/breeds" }],
+  },
+  "breedingProfile.save": {
+    coverage: "farman",
+    operations: [{ target: "farman", method: "put", path: "/farman-api/breeding-profiles/{profileId}", when: "nouvelle version du profil (verrou optimiste sur version) ou activation" }],
+    note: "Le profil d'élevage (espèce, stades, mesures, protocole, vocabulaire) est propre à FarMan ; chaque version est gardée.",
   },
   "unit.save": {
     coverage: "direct",

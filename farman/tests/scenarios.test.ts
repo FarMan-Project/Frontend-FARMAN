@@ -37,7 +37,7 @@ describe("1 · Isolation (R-01)", () => {
 
   it("refuses farming commands to the super-admin", () => {
     const admin = { userId: user(DEMO_ACCOUNTS.admin), organizationId: owner.organizationId };
-    expect(run(admin, { type: "space.save", payload: { spaceType: "line", name: "L", vocation: "broiler", description: "" } }).message).toBe("forbidden");
+    expect(run(admin, { type: "space.save", payload: { spaceType: "line", name: "L", profileId: "x", description: "" } }).message).toBe("forbidden");
   });
 });
 
@@ -49,9 +49,12 @@ describe("2 · Onboarding (SA-02, PR-01, PR-02)", () => {
     // v2, phase 2 : la demande est validée par la plateforme avant toute configuration.
     run({ userId: user(DEMO_ACCOUNTS.admin), organizationId: null }, { type: "organization.approve", payload: { organizationId: me.organizationId!, reason: "" } });
 
-    const line = run(me, { type: "space.save", payload: { spaceType: "line", name: "Chair 1", vocation: "broiler", description: "" } });
+    // Les profils d'élevage sont copiés à l'inscription ; le type d'activité active le profil chair.
+    const broilerProfile = db.profiles.find((x) => x.organizationId === me.organizationId && x.key === "poultry_broiler")!;
+    expect(broilerProfile.enabled).toBe(true);
+    const line = run(me, { type: "space.save", payload: { spaceType: "line", name: "Chair 1", profileId: broilerProfile.id, description: "" } });
     const pen = run(me, { type: "space.save", payload: { spaceType: "pen", parentSpaceId: line.entityId!, name: "Enclos 1", description: "", pen: { type: "closed", capacity: 500, unit: "birds", equipment: [], state: "active" } } });
-    const cat = run(me, { type: "category.save", payload: { name: "Démarrage", vocation: "broiler", minAgeDays: 0, maxAgeDays: 10 } });
+    const cat = run(me, { type: "category.save", payload: { name: "Démarrage", profileId: broilerProfile.id, minAgeDays: 0, maxAgeDays: 10 } });
     expect([line.status, pen.status, cat.status]).toEqual(["confirmed", "confirmed", "confirmed"]);
 
     const inv = run(me, { type: "member.invite", payload: { contact: "nouveau@test.cm", role: "agency_manager", agencyIds: [], validFrom: today } });
@@ -92,18 +95,19 @@ describe("3 · Stock and cost (R-05, PR-05)", () => {
 describe("4 · Biological cycle (R-02 subset)", () => {
   it("installs within capacity, records the journal, flags a big loss and reconciles headcount after sales", () => {
     // Owner receives chicks; agency managers are notified.
-    const breed = db.breeds.find((x) => x.vocation === "broiler")!.id;
+    const broiler = db.profiles.find((x) => x.organizationId === owner.organizationId && x.key === "poultry_broiler")!.id;
+    const breed = db.breeds.find((x) => x.profileId === broiler)!.id;
     const supplierId = db.suppliers.find((s) => s.organizationId === owner.organizationId)!.id;
-    const chk = run(owner, { type: "chickReceipt.create", payload: { supplierId, vocation: "broiler", breedId: breed, quantity: 80, unitCost: 500, activityDate: today } });
+    const chk = run(owner, { type: "chickReceipt.create", payload: { supplierId, profileId: broiler, breedId: breed, quantity: 80, unitCost: 500, activityDate: today } });
     expect(db.notifications.some((n) => n.userId === sup.userId && n.href === "/agence/lots/installer")).toBe(true);
 
     // A new 200-bird pen in the agency the manager leads: 80 + 30 fit, 100 more does not without a waiver.
     const hq = headquartersOf(db, owner.organizationId!)!.id;
-    const lineId = db.spaces.find((l) => l.agencyId === hq && l.spaceType === "line" && l.vocation === "broiler")!.id;
+    const lineId = db.spaces.find((l) => l.agencyId === hq && l.spaceType === "line" && l.profileId === broiler)!.id;
     const penId = run(owner, { type: "space.save", payload: { spaceType: "pen", parentSpaceId: lineId, name: "Enclos test", description: "", pen: { type: "closed", capacity: 200, unit: "birds", equipment: [], state: "active" } } }).entityId!;
     expect(scopePenIds(db, sup.userId!, sup.organizationId!)).toContain(penId);
     const install = (batchId: string, count: number, extra: object = {}) =>
-      run(sup, { type: "batch.install", payload: { batchId, vocation: "broiler", breedId: breed, hatchDate: today, hatchEstimated: false, count, penId, name: batchId, ...extra } });
+      run(sup, { type: "batch.install", payload: { batchId, profileId: broiler, breedId: breed, hatchDate: today, hatchEstimated: false, count, penId, name: batchId, ...extra } });
     expect(install("b-80", 80, { chickReceiptId: chk.entityId }).status).toBe("confirmed");
     expect(install("b-30", 30).status).toBe("confirmed");
     expect(install("b-100", 100).message).toBe("capacity_exceeded");
@@ -134,7 +138,7 @@ describe("4 · Biological cycle (R-02 subset)", () => {
   });
 
   it("refuses unbalanced egg classes and moves collected eggs to output stock", () => {
-    const layer = db.batches.find((b) => b.vocation === "layer_eggs" && b.state === "in_production" && scopePenIds(db, sup.userId!, sup.organizationId!).includes(b.penId))!;
+    const layer = db.batches.find((b) => b.code.startsWith("PON") && b.state === "in_production" && scopePenIds(db, sup.userId!, sup.organizationId!).includes(b.penId))!;
     const egg = (eggsTotal: number, eggsStandard: number, eggsBroken: number, eggsDowngraded: number) =>
       run(sup, { type: "journal.record", payload: { batchId: layer.id, penId: layer.penId, type: "eggs", activityDate: today, eggsTotal, eggsStandard, eggsBroken, eggsDowngraded } });
     expect(egg(100, 90, 5, 10).message).toBe("eggs_unbalanced");

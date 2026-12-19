@@ -177,16 +177,16 @@
   --text-title-md--line-height: 1.375rem;
   --text-body-lg: 1rem;
   --text-body-lg--line-height: 1.5rem;
-  --text-body-md: 0.875rem;
-  --text-body-md--line-height: 1.25rem;
-  --text-body-sm: 0.75rem;
-  --text-body-sm--line-height: 1rem;
-  --text-label-lg: 0.9375rem;
-  --text-label-lg--line-height: 1.25rem;
-  --text-label-md: 0.8125rem;
-  --text-label-md--line-height: 1.125rem;
-  --text-label-sm: 0.75rem;
-  --text-label-sm--line-height: 1rem;
+  --text-body-md: 0.9375rem;
+  --text-body-md--line-height: 1.375rem;
+  --text-body-sm: 0.8125rem;
+  --text-body-sm--line-height: 1.125rem;
+  --text-label-lg: 1rem;
+  --text-label-lg--line-height: 1.375rem;
+  --text-label-md: 0.875rem;
+  --text-label-md--line-height: 1.25rem;
+  --text-label-sm: 0.8125rem;
+  --text-label-sm--line-height: 1.125rem;
 
   --ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-standard: cubic-bezier(0.2, 0, 0, 1);

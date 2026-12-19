@@ -1,8 +1,8 @@
-import type { DB, Pen, PhysicalSpace, SpaceGroup, Vocation } from "./types";
+import type { DB, Pen, PhysicalSpace, SpaceGroup } from "./types";
 
 /**
  * Lecture de l'arbre des espaces physiques (PLAN-V2.md, 3.4).
- * Les lots vivent dans les enclos (feuilles) ; les regroupements structurent l'arbre et portent la vocation.
+ * Les lots vivent dans les enclos (feuilles) ; les regroupements structurent l'arbre et portent le profil d'élevage.
  */
 export const isPen = (s: PhysicalSpace | undefined): s is Pen => s?.spaceType === "pen";
 export const isGroup = (s: PhysicalSpace | undefined): s is SpaceGroup => !!s && s.spaceType !== "pen";
@@ -31,9 +31,9 @@ export function ancestorsOf(db: Pick<DB, "spaces">, space: PhysicalSpace): Physi
   return out;
 }
 
-/** Vocation d'un espace : la sienne, sinon celle du plus proche ancêtre qui en porte une. */
-export function vocationOf(db: Pick<DB, "spaces">, space: PhysicalSpace): Vocation | undefined {
-  return space.vocation ?? ancestorsOf(db, space).find((a) => a.vocation)?.vocation;
+/** Profil d'élevage d'un espace : le sien, sinon celui du plus proche ancêtre qui en porte un. */
+export function profileIdOf(db: Pick<DB, "spaces">, space: PhysicalSpace): string | undefined {
+  return space.profileId ?? ancestorsOf(db, space).find((a) => a.profileId)?.profileId;
 }
 
 /** Regroupement le plus proche (la « ligne » d'un enclos, pour les fils d'Ariane et les tris). */

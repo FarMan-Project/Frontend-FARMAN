@@ -1,5 +1,5 @@
 // Agences d'une organisation (Kernel /api/organizations/{organizationId}/agencies et …/suspend, activate, close).
-import type { Agency, AgencyStatus, DB } from "@/lib/domain/types";
+import { OUTPUT_PRODUCTS, type Agency, type AgencyStatus, type DB } from "@/lib/domain/types";
 import { findCity } from "@/lib/geo/localities";
 import { pensOf } from "@/lib/domain/spaces";
 import { todayISO } from "@/lib/format";
@@ -94,7 +94,7 @@ export const agenciesHandlers = defineHandlers({
     }
     const agency: Agency = { id: uid("agc"), organizationId: ctx.organizationId!, ...fields, isHeadquarter: false, status: "active", createdAt: new Date().toISOString() };
     db.agencies.push(agency);
-    for (const product of ["eggs_standard", "eggs_downgraded", "chicks", "broilers", "culled_hens"] as const)
+    for (const product of OUTPUT_PRODUCTS)
       db.outputStock.push({ organizationId: agency.organizationId, agencyId: agency.id, product, available: 0, blocked: 0 });
     audit(db, ctx, "agency.create", code);
     return { status: "confirmed", entityId: agency.id };

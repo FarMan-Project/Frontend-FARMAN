@@ -17,7 +17,7 @@ import { useCommand } from "@/lib/services/useCommand";
 import { useOnline } from "@/lib/sync/network";
 import { nextCmp, validateReceiptCost } from "@/lib/domain/rules";
 import { formatDate, formatNumber, todayISO } from "@/lib/format";
-import { VOCATIONS, type Vocation } from "@/lib/domain/types";
+import { textIn } from "@/lib/domain/profiles";
 
 export default function ReceiptPage() {
   const { m, lang } = useT(owner);
@@ -28,12 +28,13 @@ export default function ReceiptPage() {
   const [tab, setTab] = useState<"inputs" | "chicks">("inputs");
   const [err, setErr] = useState<string | null>(null);
   const [v, setV] = useState({ itemId: "", quantity: "", unitCost: "", supplierId: "", activityDate: todayISO(), lot: "", expiry: "", donation: false, reason: "" });
-  const [ck, setCk] = useState({ supplierId: "", vocation: "broiler" as Vocation, breedId: "", quantity: "", unitCost: "", activityDate: todayISO() });
+  const [ck, setCk] = useState({ supplierId: "", profileId: "", breedId: "", quantity: "", unitCost: "", activityDate: todayISO() });
   const data = useScopedData((db, s) => ({
     items: db.items.filter((i) => i.organizationId === s.organizationId && !i.archived && i.category !== "chicks"),
     suppliers: db.suppliers.filter((x) => x.organizationId === s.organizationId && !x.archived),
     balances: db.balances,
     breeds: db.breeds.filter((b) => b.organizationId === s.organizationId && !b.archived),
+    profiles: db.profiles.filter((x) => x.organizationId === s.organizationId),
     pendingChicks: db.chickReceipts.filter((x) => x.organizationId === s.organizationId && !x.installedBatchId),
   }));
   const item = data?.items.find((i) => i.id === v.itemId);
@@ -45,6 +46,11 @@ export default function ReceiptPage() {
     return { qty: bal.quantity + q, cmp: nextCmp(bal.quantity, bal.cmp, q, cost) };
   }, [bal, q, cost]);
   if (!data) return <PageSkeleton />;
+  const ckProfile = ck.profileId || data.profiles.find((x) => x.enabled)?.id || "";
+  const profileName = (id: string) => {
+    const x = data.profiles.find((p) => p.id === id);
+    return x ? textIn(x.name, lang) : "—";
+  };
 
   const submitInputs = async () => {
     setErr(null);
@@ -67,7 +73,7 @@ export default function ReceiptPage() {
     const price = Number(ck.unitCost.replace(",", "."));
     if (!ck.supplierId || !ck.breedId || !(qty > 0)) return setErr(c.states.required);
     if (!(price > 0)) return setErr(c.errors.cost_required);
-    const res = await run({ type: "chickReceipt.create", payload: { supplierId: ck.supplierId, vocation: ck.vocation, breedId: ck.breedId, quantity: qty, unitCost: price, activityDate: ck.activityDate } }, { success: r.chicksSaved });
+    const res = await run({ type: "chickReceipt.create", payload: { supplierId: ck.supplierId, profileId: ckProfile, breedId: ck.breedId, quantity: qty, unitCost: price, activityDate: ck.activityDate } }, { success: r.chicksSaved });
     if (res.ok) setCk({ ...ck, quantity: "", unitCost: "" });
   };
 
@@ -147,20 +153,22 @@ export default function ReceiptPage() {
             <>
               <p className="text-body-md text-on-surface-variant">{r.chicksHint}</p>
               <div className="grid gap-5 sm:grid-cols-2">
-                <Field label={r.vocation}>
-                  <Select value={ck.vocation} onChange={(e) => setCk({ ...ck, vocation: e.target.value as Vocation, breedId: "" })}>
-                    {VOCATIONS.map((x) => (
-                      <option key={x} value={x}>
-                        {c.vocation[x]}
-                      </option>
-                    ))}
+                <Field label={r.profile}>
+                  <Select value={ckProfile} onChange={(e) => setCk({ ...ck, profileId: e.target.value, breedId: "" })}>
+                    {data.profiles
+                      .filter((x) => x.enabled)
+                      .map((x) => (
+                        <option key={x.id} value={x.id}>
+                          {textIn(x.name, lang)}
+                        </option>
+                      ))}
                   </Select>
                 </Field>
                 <Field label={r.breed} required>
                   <Select value={ck.breedId} onChange={(e) => setCk({ ...ck, breedId: e.target.value })}>
                     <option value="">—</option>
                     {data.breeds
-                      .filter((b) => b.vocation === ck.vocation)
+                      .filter((b) => b.profileId === ckProfile)
                       .map((b) => (
                         <option key={b.id} value={b.id}>
                           {b.name}
@@ -233,7 +241,7 @@ export default function ReceiptPage() {
                           {formatNumber(x.quantity, lang)} · {data.breeds.find((b) => b.id === x.breedId)?.name}
                         </span>
                         <span className="block text-body-sm text-on-surface-variant">
-                          {c.vocation[x.vocation]} · {formatDate(x.activityDate)}
+                          {profileName(x.profileId)} · {formatDate(x.activityDate)}
                         </span>
                       </span>
                       <Amount value={x.unitCost * x.quantity} className="text-body-md" />

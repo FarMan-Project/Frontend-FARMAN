@@ -61,7 +61,7 @@ describe("SY-01 commit pipeline", () => {
     const ctx = { userId: userId(DEMO_ACCOUNTS.agencyManager), organizationId: nord() };
     const c1 = db.spaces.find((p) => p.name === "Enclos C1")!;
     const receipt = db.chickReceipts.find((c) => c.organizationId === nord())!;
-    const payload = { batchId: "b-new", chickReceiptId: receipt.id, vocation: "broiler" as const, breedId: receipt.breedId, hatchDate: todayISO(), hatchEstimated: false, count: 900, penId: c1.id, name: "Test" };
+    const payload = { batchId: "b-new", chickReceiptId: receipt.id, profileId: receipt.profileId, breedId: receipt.breedId, hatchDate: todayISO(), hatchEstimated: false, count: 900, penId: c1.id, name: "Test" };
     expect(commit(db, ctx, { operationId: "i1", command: { type: "batch.install", payload } }).message).toBe("capacity_exceeded");
     expect(receipt.installedBatchId).toBeUndefined();
     const c3 = db.spaces.find((p) => p.name === "Bâtiment C3")!;
