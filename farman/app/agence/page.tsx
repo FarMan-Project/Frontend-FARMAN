@@ -8,13 +8,14 @@ import { EmptyState, PageSkeleton } from "@/components/ui/States";
 import { StatusPill, type Tone } from "@/components/ui/StatusPill";
 import { useT } from "@/lib/i18n/provider";
 import { sup } from "@/lib/i18n/messages/supervisor";
-import { useOrganizationData } from "@/lib/services/scope";
+import { useScopedData } from "@/lib/services/scope";
 import { usePendingJournal } from "@/lib/services/usePending";
 import { lastEntryByPen } from "@/lib/services/selectors";
 import { useSession } from "@/lib/session";
 import { useSyncState } from "@/components/shell/SyncBadge";
 import { addDays, formatAge, formatDate, formatNumber, formatTime, todayISO } from "@/lib/format";
 import { ageInDays } from "@/lib/domain/rules";
+import { findPen } from "@/lib/domain/spaces";
 
 type PenStatus = "received" | "pending" | "due" | "late" | "sanitary";
 
@@ -25,9 +26,9 @@ export default function AgencyDay() {
   const pendingJ = usePendingJournal();
   const { preparedAt } = useSyncState();
   const today = todayISO();
-  const data = useOrganizationData((db, s) => {
+  const data = useScopedData((db, s) => {
     const organization = db.organizations.find((x) => x.id === s.organizationId)!;
-    const pens = s.penIds.map((id) => db.pens.find((p) => p.id === id)!).filter(Boolean);
+    const pens = s.penIds.map((id) => findPen(db, id)!).filter(Boolean);
     const rows = pens.map((p) => {
       const batches = db.batches.filter((b) => b.penId === p.id && b.state !== "closed" && b.state !== "planned");
       const last = lastEntryByPen(db, p.id);

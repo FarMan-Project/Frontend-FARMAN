@@ -9,7 +9,7 @@ import { PageSkeleton } from "@/components/ui/States";
 import { useSyncState } from "@/components/shell/SyncBadge";
 import { useT } from "@/lib/i18n/provider";
 import { sup } from "@/lib/i18n/messages/supervisor";
-import { useOrganizationData } from "@/lib/services/scope";
+import { useScopedData } from "@/lib/services/scope";
 import { useSession } from "@/lib/session";
 import { partitionOf, setPrepared } from "@/lib/sync/queue";
 import { useOnline } from "@/lib/sync/network";
@@ -29,7 +29,7 @@ export default function PreparePage() {
   useEffect(() => {
     void navigator.storage?.estimate?.().then((e) => setStorage({ usage: e.usage ?? 0, quota: e.quota ?? 1 }));
   }, [preparedAt]);
-  const data = useOrganizationData((db, s) => {
+  const data = useScopedData((db, s) => {
     const batches = db.batches.filter((b) => s.penIds.includes(b.penId) && b.state !== "closed");
     const ids = new Set(batches.map((b) => b.id));
     return {

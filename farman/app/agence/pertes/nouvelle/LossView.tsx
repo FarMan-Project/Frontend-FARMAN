@@ -12,7 +12,7 @@ import { PageSkeleton } from "@/components/ui/States";
 import { useT } from "@/lib/i18n/provider";
 import { sup } from "@/lib/i18n/messages/supervisor";
 import { common } from "@/lib/i18n/messages/common";
-import { useOrganizationData } from "@/lib/services/scope";
+import { useScopedData } from "@/lib/services/scope";
 import { useCommand } from "@/lib/services/useCommand";
 import { addDays, formatNumber, todayISO } from "@/lib/format";
 import type { LossType } from "@/lib/domain/types";
@@ -32,7 +32,7 @@ export function LossView() {
   const [note, setNote] = useState("");
   const [date, setDate] = useState(todayISO());
   const [confirm, setConfirm] = useState(false);
-  const data = useOrganizationData((db, s) => ({
+  const data = useScopedData((db, s) => ({
     organization: db.organizations.find((x) => x.id === s.organizationId)!,
     batches: db.batches.filter((b) => s.penIds.includes(b.penId) && b.state !== "closed" && b.state !== "planned"),
     items: db.items.filter((i) => i.organizationId === s.organizationId && !i.archived && i.category !== "chicks"),

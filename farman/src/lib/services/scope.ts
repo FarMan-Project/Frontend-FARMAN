@@ -3,10 +3,11 @@
 import { useMemo } from "react";
 import type { DB } from "@/lib/domain/types";
 import { useDb } from "@/lib/mock/db";
-import { scopePenIds } from "@/lib/mock/server";
+import { scopeAgencyIds } from "@/lib/mock/server";
+import { pensOf } from "@/lib/domain/spaces";
 import { useSession } from "@/lib/session";
 
-const MONEY_KEYS = new Set(["valuedCost", "valuedAmount", "purchaseCost", "unitCost", "cmp", "total", "unitPrice", "cmpAfter"]);
+const MONEY_KEYS = new Set(["valuedCost", "valuedAmount", "purchaseCost", "unitCost", "cmp", "total", "unitPrice", "cmpAfter", "monthlyCost"]);
 
 const isPlainObject = (v: unknown): v is Record<string, unknown> => {
   if (!v || typeof v !== "object") return false;
@@ -29,17 +30,29 @@ export interface Scope {
   organizationId: string;
   userId: string;
   role: "business_owner" | "agency_manager";
+  /** Agences lisibles : toutes celles de l'organisation (business owner), celles qu'il dirige (responsable). */
+  agencyIds: string[];
+  /** Enclos de ces agences. */
   penIds: string[];
 }
 
-/** Organization-scoped selector that enforces R1 (pens in scope) and R4 (no amounts) for agency managers. */
-export function useOrganizationData<T>(selector: (db: DB, scope: Scope) => T, deps: unknown[] = []): T | undefined {
+/** Périmètre R1 (3.3), sans React : ce que le serveur simulé et les écrans laissent lire. */
+export function scopeFor(db: DB, organizationId: string, userId: string, role: Scope["role"]): Scope {
+  const agencyIds =
+    role === "business_owner" ? db.agencies.filter((a) => a.organizationId === organizationId).map((a) => a.id) : scopeAgencyIds(db, userId, organizationId);
+  const penIds = pensOf(db, organizationId)
+    .filter((p) => agencyIds.includes(p.agencyId))
+    .map((p) => p.id);
+  return { organizationId, userId, role, agencyIds, penIds };
+}
+
+/** Sélecteur limité au périmètre (R1) ; un responsable ne reçoit jamais de montant (R4). */
+export function useScopedData<T>(selector: (db: DB, scope: Scope) => T, deps: unknown[] = []): T | undefined {
   const { ctx, role } = useSession();
   return useDb(
     (db) => {
       if (!ctx.organizationId || !ctx.userId || (role !== "business_owner" && role !== "agency_manager")) return undefined;
-      const penIds = role === "business_owner" ? db.pens.filter((p) => p.organizationId === ctx.organizationId).map((p) => p.id) : scopePenIds(db, ctx.userId, ctx.organizationId);
-      const out = selector(db, { organizationId: ctx.organizationId, userId: ctx.userId, role, penIds });
+      const out = selector(db, scopeFor(db, ctx.organizationId, ctx.userId, role));
       return role === "agency_manager" ? stripAmounts(out) : out;
     },
     [ctx.organizationId, ctx.userId, role, ...deps],

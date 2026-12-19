@@ -14,12 +14,13 @@ import { useToast } from "@/components/ui/Toast";
 import { useT } from "@/lib/i18n/provider";
 import { sup } from "@/lib/i18n/messages/supervisor";
 import { common } from "@/lib/i18n/messages/common";
-import { useOrganizationData } from "@/lib/services/scope";
+import { useScopedData } from "@/lib/services/scope";
 import { useCommand } from "@/lib/services/useCommand";
 import { useQueue } from "@/lib/services/usePending";
 import { addDays, formatNumber, todayISO } from "@/lib/format";
 import type { JournalPayload } from "@/lib/mock/commands";
 import type { JournalType } from "@/lib/domain/types";
+import { findPen } from "@/lib/domain/spaces";
 
 function Section({ icon, title, status, children, onSave, busy, saveLabel }: { icon: ReactNode; title: string; status: "none" | "pending" | "done"; children: ReactNode; onSave: () => void; busy?: boolean; saveLabel: string }) {
   const { m } = useT(sup);
@@ -64,10 +65,10 @@ export function JournalView() {
   const [date, setDate] = useState(today);
   const [busy, setBusy] = useState<JournalType | null>(null);
 
-  const data = useOrganizationData((db, s) => {
+  const data = useScopedData((db, s) => {
     const organization = db.organizations.find((x) => x.id === s.organizationId)!;
     const pens = s.penIds
-      .map((id) => db.pens.find((p) => p.id === id)!)
+      .map((id) => findPen(db, id)!)
       .filter((p) => p && p.state !== "sanitary_break")
       .map((p) => ({ p, batches: db.batches.filter((b) => b.penId === p.id && (b.state === "installed" || b.state === "in_production" || b.state === "exiting")) }))
       .filter((x) => x.batches.length > 0);

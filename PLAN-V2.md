@@ -186,13 +186,13 @@ Point d'attention : le code contient environ 800 occurrences de `farm` / `Farm`.
 
 **But** : une organisation gère plusieurs sites, chacun avec son responsable et son personnel.
 
-- [ ] **3.1 Gestion des agences** (business owner, nouvelle page `/proprietaire/agences`) : créer, modifier, suspendre, réactiver, fermer. Une agence a un code, un nom, une ville, une position sur une carte ou saisie à la main, un téléphone, un WhatsApp, un type (`site` ou `depot`) et une visibilité publique. Ajouter ici la sélection en deux temps (organisation, puis agence), reportée de 1.5.
-- [ ] **3.2 Responsable d'agence** : le business owner nomme un responsable par agence (D11), sur le modèle des `operational-responsibilities` du Kernel. L'invitation existante est réutilisée, avec l'agence au lieu de la liste d'enclos.
-- [ ] **3.3 Périmètre (R1)** : le périmètre du responsable devient « toutes les agences qu'il dirige ». `scopePenIds` est remplacé par `scopeAgencyIds` ; `useFarmData` devient `useScopedData` ([scope.ts](farman/src/lib/services/scope.ts)).
-- [ ] **3.4 Espaces d'agence** : le responsable gère l'arbre des espaces de son agence (D12). Les écrans actuels Lignes et Enclos deviennent un éditeur d'arbre, et les lignes et enclos deviennent des `PhysicalSpace` (reporté de 1.1).
-- [ ] **3.5 Personnel** : une `StaffMember` comprend le nom, la fonction, le coût mensuel, l'agence d'affectation, la date de début et la date de fin. Elle n'a pas de compte (D5). Le business owner tient la liste et fait les affectations.
-- [ ] **3.6 Demandes de personnel** : le responsable demande du personnel (nombre, fonction, période, motif). Le business owner accepte, en choisissant les personnes affectées, ou refuse, avec un motif obligatoire. La forme suit celle du Kernel : une demande, puis une décision.
-- [ ] **3.7 Tableau de bord du business owner** : une vue consolidée et un filtre par agence.
+- [x] **3.1 Gestion des agences** (business owner, nouvelle page `/proprietaire/agences`) : créer, modifier, suspendre, réactiver, fermer. Une agence a un code, un nom, une ville, une position sur une carte ou saisie à la main, un téléphone, un WhatsApp, un type (`site` ou `depot`) et une visibilité publique. Ajouter ici la sélection en deux temps (organisation, puis agence), reportée de 1.5.
+- [x] **3.2 Responsable d'agence** : le business owner nomme un responsable par agence (D11), sur le modèle des `operational-responsibilities` du Kernel. L'invitation existante est réutilisée, avec l'agence au lieu de la liste d'enclos.
+- [x] **3.3 Périmètre (R1)** : le périmètre du responsable devient « toutes les agences qu'il dirige ». `scopePenIds` est remplacé par `scopeAgencyIds` ; `useFarmData` devient `useScopedData` ([scope.ts](farman/src/lib/services/scope.ts)).
+- [x] **3.4 Espaces d'agence** : le responsable gère l'arbre des espaces de son agence (D12). Les écrans actuels Lignes et Enclos deviennent un éditeur d'arbre, et les lignes et enclos deviennent des `PhysicalSpace` (reporté de 1.1).
+- [x] **3.5 Personnel** : une `StaffMember` comprend le nom, la fonction, le coût mensuel, l'agence d'affectation, la date de début et la date de fin. Elle n'a pas de compte (D5). Le business owner tient la liste et fait les affectations.
+- [x] **3.6 Demandes de personnel** : le responsable demande du personnel (nombre, fonction, période, motif). Le business owner accepte, en choisissant les personnes affectées, ou refuse, avec un motif obligatoire. La forme suit celle du Kernel : une demande, puis une décision.
+- [x] **3.7 Tableau de bord du business owner** : une vue consolidée et un filtre par agence.
 
 **Tests** :
 - un responsable de l'agence A ne lit ni n'écrit rien dans l'agence B, même par une commande forgée ;
@@ -201,6 +201,25 @@ Point d'attention : le code contient environ 800 occurrences de `farm` / `Farm`.
 - une demande de personnel refusée sans motif est rejetée.
 
 **Terminé quand** : un business owner crée deux agences, nomme leurs responsables, reçoit une demande de personnel et la traite, et chaque responsable ne voit que son agence.
+
+**Bilan au 19/12/2026** : phase faite. 182 tests passent, dont 22 nouveaux dans `tests/agencies-staff.test.ts` : les quatre tests demandés, les règles des agences, de l'arbre des espaces et du personnel, et le critère de fin rejoué sur le serveur simulé. Les tests existants gardent leurs attentes, sauf trois adaptés au nouveau modèle (détaillés plus bas). Lint et build passent. Le parcours a été vérifié dans un navigateur : choix de l'organisation puis de l'agence ; filtre par agence du tableau de bord ; création d'une agence et nomination de son responsable ; responsable de deux agences, avec arbre des espaces et demande de personnel ; refus sans motif bloqué ; acceptation avec choix des personnes ; responsable d'une seule agence, qui ne voit rien de l'autre.
+
+- Agences : statut `active`, `suspended` ou `closed` (le `governanceStatus` du Kernel), ville du référentiel des localités, position par défaut au centre de la ville. Elle se corrige à la main ou avec « Utiliser ma position ». Le code est unique dans l'organisation. Le siège ne peut être ni suspendu ni fermé, si bien que le business owner a toujours une agence de travail. On ne ferme pas une agence qui a encore des lots actifs ou du stock. La fermeture met fin à la nomination et aux affectations du personnel. Un site qui a des enclos ne devient pas un dépôt, et un dépôt n'a pas d'enclos (D10).
+- Sélection en deux temps : `/organisation`, puis `/organisation/agence` dès que plus d'une agence est accessible. La dernière agence utilisée est retenue. L'agence courante et « Changer d'agence » apparaissent dans la barre latérale et, sur téléphone, dans le sélecteur d'organisation.
+- Responsables (D11) : `OperationalResponsibility` (`AGENCY_MANAGER`, `primaryResponsibility`, `validFrom`, `validTo`). Une nomination clôt la précédente la veille de sa date. L'invitation coche des agences ; tant qu'elle n'est pas acceptée, la nomination porte le jeton (`pending:<jeton>`), et elle passe au compte créé à l'acceptation. La page Équipe montre les agences dirigées et répond à « qui dirigeait l'agence X à telle date ».
+- Périmètre (R1) : `scopeAgencyIds` (agences actives dirigées à une date) remplace les affectations par enclos. `scopeFor` en tire le périmètre de lecture, sans React, et `useScopedData` l'applique aux écrans. Le serveur refait le contrôle sur l'agence du lot, de l'espace ou de la demande, quel que soit l'`X-Agency-Id` envoyé.
+- Espaces (D12) : une seule collection `spaces` (`SpaceGroup` bâtiment ou ligne, `Pen` en feuille), avec `parentSpaceId`, `levelNumber` et un code `<agence>-E<n>`. La vocation se pose sur un bâtiment, une ligne ou un enclos et s'hérite du plus proche ancêtre. Sont refusés : un cycle, un enfant sous un enclos, un changement de type ou d'agence, l'archivage d'un espace qui héberge un lot actif. Un même éditeur d'arbre sert au business owner (`/proprietaire/espaces`, toutes les agences) et au responsable (`/agence/espaces`, ses agences).
+- Personnel (D5) : `/proprietaire/personnel`, avec un onglet Personnes (coût mensuel, agence, période, filtre par agence, masse salariale affectée) et un onglet Demandes (accepter en choisissant de 1 à N personnes, ou refuser avec un motif). `/agence/personnel` montre au responsable ses demandes, les décisions, le formulaire et le personnel de ses agences, sans les coûts (R4 : `monthlyCost` est retiré des données d'un responsable). Chaque demande et chaque décision donnent lieu à une notification.
+- Tableau de bord (3.7) : filtre « Toutes les agences » ou une agence, gardé dans l'adresse. Il restreint les lignes, les enclos, les lots, les ventes, les consommations, les alertes et les pertes.
+- Données de démo : la Ferme Nord a trois agences. Le siège garde l'historique, sous Jean-Pierre. Le site de Soa est dirigé par Fatima : un hangar, une ligne, deux enclos, une bande de chair de 10 jours avec son propre stock d'aliment et un rappel de vaccin à faire. Le dépôt de Yaoundé attend le responsable invité. S'y ajoutent cinq personnes, dont deux non affectées, et une demande en attente. `SCHEMA_VERSION` passe à 6.
+
+Écarts et choix à connaître :
+
+- **3.1** La carte n'est pas une carte : la position se saisit à la main ou vient de l'appareil. Une vraie carte demande une bibliothèque et des tuiles, à décider avec la phase 7 (marketplace localisée).
+- **3.3** `scopePenIds` n'a pas disparu : il est maintenant dérivé de `scopeAgencyIds` (les enclos des agences dirigées) et sert encore aux écrans de saisie.
+- **3.4** `batch.penId` garde son nom : il désigne l'espace qui héberge le lot. Le renommage viendra avec les profils d'élevage (phase 4).
+- **3.5** Côté Kernel, le personnel correspond aux employés de paie (`/api/v1/payroll/employees`), mais sans affectation à une agence : `staff.assign` est donc partiel dans `routes.ts`. Les demandes de personnel n'existent pas dans le Kernel : elles vivent sous `/farman-api/staff-requests`.
+- Tests adaptés : le scénario 5 (deux consommations concurrentes du même stock) oppose désormais le responsable et le business owner, puisqu'une agence n'a plus qu'un responsable. `tests/server.test.ts` compte 7 lots au lieu de 6 et attend le code `CHR-…-016`, à cause de la bande ajoutée à Soa.
 
 ---
 

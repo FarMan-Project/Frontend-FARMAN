@@ -35,18 +35,27 @@ export type Command =
   | { type: "batch.changeState"; payload: { batchId: string; to: BatchState; version: number } }
   | { type: "batch.reclassify"; payload: { batchId: string; categoryId: string } }
   | { type: "batch.completeCost"; payload: { batchId: string; cost: number } }
-  | { type: "line.save"; payload: { id?: string; name: string; vocation: Vocation; description: string; archived?: boolean } }
-  | {
-      type: "pen.save";
-      payload: { id?: string; lineId: string; name: string; type: PenType; capacity: number; unit: "birds" | "eggs"; equipment: string[]; state: PenState; version?: number; reason?: string };
-    }
+  // Espaces physiques (Kernel CreatePhysicalSpaceRequest) : un regroupement ou un enclos, dans l'arbre d'une agence.
+  | { type: "space.save"; payload: SpacePayload }
   | { type: "category.save"; payload: { id?: string; name: string; vocation: Vocation; minAgeDays: number; maxAgeDays: number; minWeightG?: number; maxWeightG?: number; archived?: boolean } }
   | { type: "breed.save"; payload: { id?: string; name: string; vocation: Vocation; archived?: boolean } }
   | { type: "unit.save"; payload: { code: string; label: string; dimension: "mass" | "volume" | "count"; toBase: number } }
   | { type: "cause.save"; payload: { id?: string; label: string; appliesTo: LossType[]; archived?: boolean } }
   | { type: "organization.settings"; payload: { name: string; language: Lang; settings: OrganizationSettings } }
-  | { type: "member.invite"; payload: { contact: string; role: Role; penIds: string[]; lineIds: string[]; validFrom: string } }
-  | { type: "assignment.set"; payload: { userId: string; penIds: string[]; lineIds: string[]; validFrom: string } }
+  | { type: "member.invite"; payload: { contact: string; role: Role; agencyIds: string[]; validFrom: string } }
+  // Responsable principal d'une agence (Kernel AssignOperationalResponsibilityRequest) ; userId null : poste vacant.
+  | { type: "responsibility.set"; payload: { agencyId: string; userId: string | null; validFrom: string } }
+  // Agences (Kernel CreateAgencyRequest / UpdateAgencyRequest, puis suspend, activate, close).
+  | { type: "agency.save"; payload: AgencyPayload }
+  | { type: "agency.suspend"; payload: { agencyId: string; reason: string } }
+  | { type: "agency.activate"; payload: { agencyId: string; reason: string } }
+  | { type: "agency.close"; payload: { agencyId: string; reason: string } }
+  // Personnel sans compte (D5) et demandes de personnel (3.5, 3.6).
+  | { type: "staff.save"; payload: { id?: string; name: string; jobTitle: string; monthlyCost: number; active?: boolean } }
+  | { type: "staff.assign"; payload: { staffId: string; agencyId: string | null; startDate: string; endDate?: string } }
+  | { type: "staffRequest.create"; payload: { agencyId: string; count: number; jobTitle: string; startDate: string; endDate?: string; reason: string } }
+  | { type: "staffRequest.accept"; payload: { requestId: string; staffIds: string[] } }
+  | { type: "staffRequest.reject"; payload: { requestId: string; reason: string } }
   | { type: "member.deactivate"; payload: { membershipId: string; reason: string } }
   | { type: "item.save"; payload: { id?: string; name: string; category: ItemCategory; unit: string; alertThreshold: number; archived?: boolean } }
   | { type: "supplier.save"; payload: { id?: string; name: string; contact: string; city: string; archived?: boolean } }
@@ -93,6 +102,33 @@ export type Command =
 
 export type CommandType = Command["type"];
 
+export interface SpacePayload {
+  id?: string;
+  /** Agence d'une racine ; un enfant prend l'agence de son parent. */
+  agencyId?: string;
+  parentSpaceId?: string;
+  spaceType: "building" | "line" | "pen";
+  name: string;
+  description: string;
+  vocation?: Vocation;
+  active?: boolean;
+  /** Enclos seulement. */
+  pen?: { type: PenType; capacity: number; unit: "birds" | "eggs"; equipment: string[]; state: PenState; version?: number; reason?: string };
+}
+
+export interface AgencyPayload {
+  id?: string;
+  code: string;
+  name: string;
+  cityId: string;
+  latitude?: number;
+  longitude?: number;
+  phone: string;
+  whatsapp: string;
+  agencyType: "site" | "depot";
+  isPublic: boolean;
+}
+
 export interface OrganizationDecisionPayload {
   organizationId: string;
   reason: string;
@@ -134,6 +170,8 @@ export const OFFLINE_PROVISIONAL: CommandType[] = ["batch.install"];
 export const isOfflineCapable = (t: CommandType) => OFFLINE_FACTS.includes(t) || OFFLINE_PROVISIONAL.includes(t);
 
 export const AGENCY_MANAGER_COMMANDS: CommandType[] = [
+  "space.save",
+  "staffRequest.create",
   "journal.record",
   "health.act",
   "loss.declare",

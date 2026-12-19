@@ -3,6 +3,7 @@ import type { Agency, Batch, CommitResult, DB, Membership, Organization, Role, S
 import { nextCmp } from "@/lib/domain/rules";
 import { addDays, todayISO } from "@/lib/format";
 import { CITIES } from "@/lib/geo/localities";
+import { findPen, pensOf } from "@/lib/domain/spaces";
 import type { Command } from "./commands";
 import { ownersOf, pushNotification } from "./alerts";
 import { uid } from "./util";
@@ -59,7 +60,8 @@ export function createHeadquarters(db: DB, organization: Organization, createdAt
     isHeadquarter: true,
     isPublic: false,
     agencyType: "site",
-    active: true,
+    cityId: place?.id,
+    status: "active",
     createdAt,
   };
   db.agencies.push(agency);
@@ -70,28 +72,50 @@ export function headquartersOf(db: DB, organizationId: string): Agency | undefin
   return db.agencies.find((a) => a.organizationId === organizationId && a.isHeadquarter);
 }
 
-/** X-Agency-Id : l'agence doit appartenir à l'organisation et être active. Sans agence demandée, le siège. */
-export function resolveAgency(db: DB, ctx: Ctx): string | null {
+/**
+ * X-Agency-Id : l'agence doit appartenir à l'organisation, être active et, pour un responsable,
+ * faire partie des agences qu'il dirige. Sans agence demandée : le siège (business owner)
+ * ou la première agence dirigée (responsable).
+ */
+export function resolveAgency(db: DB, ctx: Ctx, role: Role | null): string | null {
   if (!ctx.organizationId) return null;
-  const agencies = db.agencies.filter((a) => a.organizationId === ctx.organizationId && a.active);
+  const active = db.agencies.filter((a) => a.organizationId === ctx.organizationId && a.status === "active");
+  const allowed = role === "agency_manager" && ctx.userId ? scopeAgencyIds(db, ctx.userId, ctx.organizationId) : active.map((a) => a.id);
   if (ctx.agencyId) {
-    if (!agencies.some((a) => a.id === ctx.agencyId)) refuse("forbidden");
+    if (!allowed.includes(ctx.agencyId)) refuse("forbidden");
     return ctx.agencyId;
   }
-  return (agencies.find((a) => a.isHeadquarter) ?? agencies[0])?.id ?? null;
+  if (role === "agency_manager") return allowed[0] ?? null;
+  return (active.find((a) => a.isHeadquarter) ?? active[0])?.id ?? null;
 }
 
-/** Pen ids an agency manager may act on today (direct or via line, FM-018). */
-export function scopePenIds(db: DB, userId: string, organizationId: string, date = todayISO()): string[] {
-  const asg = db.assignments.filter(
-    (a) => a.userId === userId && a.organizationId === organizationId && a.validFrom <= date && (!a.validTo || a.validTo >= date),
+/** R1 (3.3) : agences actives qu'un responsable dirige à une date donnée. */
+export function scopeAgencyIds(db: DB, userId: string, organizationId: string, date = todayISO()): string[] {
+  const led = new Set(
+    db.responsibilities
+      .filter((r) => r.userId === userId && r.organizationId === organizationId && r.validFrom <= date && (!r.validTo || r.validTo >= date))
+      .map((r) => r.agencyId),
   );
-  const penIds = new Set<string>();
-  for (const a of asg) {
-    if (a.penId) penIds.add(a.penId);
-    if (a.lineId) db.pens.filter((p) => p.lineId === a.lineId).forEach((p) => penIds.add(p.id));
-  }
-  return [...penIds];
+  return db.agencies.filter((a) => led.has(a.id) && a.status === "active").map((a) => a.id);
+}
+
+/** Enclos des agences dirigées (dérivé de scopeAgencyIds) : ce que voit un responsable. */
+export function scopePenIds(db: DB, userId: string, organizationId: string, date = todayISO()): string[] {
+  const agencies = scopeAgencyIds(db, userId, organizationId, date);
+  return pensOf(db, organizationId)
+    .filter((p) => agencies.includes(p.agencyId))
+    .map((p) => p.id);
+}
+
+/** Responsables d'une agence à une date (pour les notifications). */
+export function managersOfAgency(db: DB, agencyId: string, date = todayISO()): string[] {
+  return db.responsibilities.filter((r) => r.agencyId === agencyId && r.validFrom <= date && (!r.validTo || r.validTo >= date) && !r.userId.startsWith("pending:")).map((r) => r.userId);
+}
+
+/** Refuse une saisie dans une agence suspendue ou fermée. */
+export function requireActiveAgency(db: DB, agencyId: string) {
+  const a = db.agencies.find((x) => x.id === agencyId);
+  if (!a || a.status !== "active") refuse("agency_inactive");
 }
 
 export function audit(db: DB, ctx: Ctx, action: string, target: string) {
@@ -156,15 +180,17 @@ export function batchEvent(db: DB, ctx: Ctx, batchId: string, type: DB["batchEve
 export function requireBatchInScope(db: DB, ctx: Ctx, role: Role, batchId: string): Batch {
   const b = db.batches.find((x) => x.id === batchId && x.organizationId === ctx.organizationId);
   if (!b) refuse("not_found");
-  if (role === "agency_manager" && !scopePenIds(db, ctx.userId!, ctx.organizationId!).includes(b!.penId)) refuse("forbidden");
+  if (role === "agency_manager" && !scopeAgencyIds(db, ctx.userId!, ctx.organizationId!).includes(b!.agencyId)) refuse("forbidden");
+  requireActiveAgency(db, b!.agencyId);
   return b!;
 }
 
 export function requirePenInScope(db: DB, ctx: Ctx, role: Role, penId: string) {
-  const p = db.pens.find((x) => x.id === penId && x.organizationId === ctx.organizationId);
-  if (!p) refuse("not_found");
-  if (role === "agency_manager" && !scopePenIds(db, ctx.userId!, ctx.organizationId!).includes(penId)) refuse("forbidden");
-  return p!;
+  const p = findPen(db, penId);
+  if (!p || p.organizationId !== ctx.organizationId) return refuse("not_found");
+  if (role === "agency_manager" && !scopeAgencyIds(db, ctx.userId!, ctx.organizationId!).includes(p.agencyId)) refuse("forbidden");
+  requireActiveAgency(db, p.agencyId);
+  return p;
 }
 
 export function withinWindow(db: DB, organizationId: string, date: string) {
@@ -179,15 +205,15 @@ export function nextSeq(db: DB, key: string) {
   return db.sequences[key];
 }
 
-export function setAssignments(db: DB, ctx: Ctx, userId: string, penIds: string[], lineIds: string[], validFrom: string) {
-  // Reassignment closes previous open assignments (PR-02 step 4).
-  db.assignments
-    .filter((a) => a.userId === userId && a.organizationId === ctx.organizationId && !a.validTo)
-    .forEach((a) => (a.validTo = addDays(validFrom, -1) < a.validFrom ? a.validFrom : addDays(validFrom, -1)));
-  db.assignments.push(
-    ...penIds.map((penId) => ({ id: uid("asg"), organizationId: ctx.organizationId!, userId, penId, validFrom })),
-    ...lineIds.map((lineId) => ({ id: uid("asg"), organizationId: ctx.organizationId!, userId, lineId, validFrom })),
-  );
+/**
+ * Nomme le responsable principal d'une agence (D11) : la responsabilité en cours est close la veille,
+ * puis la nouvelle commence. Renommer la même personne ne change rien.
+ */
+export function setResponsibility(db: DB, ctx: Ctx, agencyId: string, userId: string | null, validFrom: string) {
+  const open = db.responsibilities.filter((r) => r.agencyId === agencyId && !r.validTo);
+  if (userId && open.length === 1 && open[0].userId === userId) return;
+  open.forEach((r) => (r.validTo = addDays(validFrom, -1) < r.validFrom ? r.validFrom : addDays(validFrom, -1)));
+  if (userId) db.responsibilities.push({ id: uid("rsp"), organizationId: ctx.organizationId!, agencyId, userId, responsibilityType: "AGENCY_MANAGER", primaryResponsibility: true, validFrom });
 }
 
 export function defaultSettings() {

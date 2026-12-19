@@ -18,6 +18,7 @@ import { useSession } from "@/lib/session";
 import { call, OfflineError } from "@/lib/sync/engine";
 import { formatDate } from "@/lib/format";
 import type { Lang } from "@/lib/domain/types";
+import { findPen } from "@/lib/domain/spaces";
 
 export default function ProfilePage() {
   const { m, f } = useT(account);
@@ -44,7 +45,7 @@ export default function ProfilePage() {
         .filter((x) => x.f),
     [user?.id],
   );
-  const pens = useDb((db) => (role === "agency_manager" && ctx.userId && ctx.organizationId ? scopePenIds(db, ctx.userId, ctx.organizationId).map((id) => db.pens.find((pp) => pp.id === id)!.name) : []), [role, ctx]);
+  const pens = useDb((db) => (role === "agency_manager" && ctx.userId && ctx.organizationId ? scopePenIds(db, ctx.userId, ctx.organizationId).map((id) => findPen(db, id)!.name) : []), [role, ctx]);
 
   if (!user) return null;
 

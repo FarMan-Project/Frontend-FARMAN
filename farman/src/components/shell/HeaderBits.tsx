@@ -3,10 +3,10 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { Bell, Check, ChevronDown, ChevronsUpDown, LogOut, RotateCcw, UserRound } from "lucide-react";
+import { ArrowLeftRight, Bell, Check, ChevronDown, ChevronsUpDown, LogOut, MapPin, RotateCcw, UserRound } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { useDb, resetDb } from "@/lib/mock/db";
-import { useSession } from "@/lib/session";
+import { accessibleAgencies, useSession } from "@/lib/session";
 import { useT } from "@/lib/i18n/provider";
 import { shell } from "@/lib/i18n/messages/shell";
 import { common } from "@/lib/i18n/messages/common";
@@ -31,9 +31,16 @@ export function RoleBadge() {
   return <span className={cn("inline-flex h-6 items-center rounded-full px-2.5 text-label-sm font-semibold", cls)}>{m.roles[role]}</span>;
 }
 
+/** Nombre d'agences où l'utilisateur peut travailler dans l'organisation courante (sélection en deux temps). */
+function useAgencyCount() {
+  const { session } = useSession();
+  return useDb(() => (session?.organizationId ? accessibleAgencies(session.userId, session.organizationId).length : 0), [session?.userId, session?.organizationId]) ?? 0;
+}
+
 /** Organization selector: switching reloads the context and isolates local storage. */
 export function OrganizationSwitcher() {
-  const { organization, session, selectOrganization } = useSession();
+  const { organization, agency, session, selectOrganization } = useSession();
+  const agencies = useAgencyCount();
   const { m } = useT(shell);
   const c = useT(common).m;
   const router = useRouter();
@@ -51,15 +58,20 @@ export function OrganizationSwitcher() {
     <div ref={ref} className="relative min-w-0">
       <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-haspopup="menu" className="flex min-w-0 max-w-full items-center gap-2 rounded px-2 py-1 transition-app hover:bg-surface-high">
         <span className="min-w-0 text-left">
-          <span className="block truncate text-label-sm text-on-surface-variant">{m.organization.current}</span>
+          <span className="block truncate text-label-sm text-on-surface-variant">{agency && agencies > 1 ? agency.name : m.organization.current}</span>
           <span className="block truncate font-serif text-headline-sm leading-tight sm:text-headline-md">{organization.name}</span>
         </span>
-        {(organizations?.length ?? 0) > 1 && <ChevronDown className="size-4 shrink-0 text-on-surface-variant" />}
+        {((organizations?.length ?? 0) > 1 || agencies > 1) && <ChevronDown className="size-4 shrink-0 text-on-surface-variant" />}
       </button>
-      {open && (organizations?.length ?? 0) > 1 && (
+      {open && ((organizations?.length ?? 0) > 1 || agencies > 1) && (
         <div role="menu" className="absolute left-0 top-14 z-50 w-72 rounded-md border border-outline-variant bg-surface-lowest p-2 shadow-overlay">
-          <p className="px-2 pb-1 text-label-sm text-on-surface-variant">{m.organization.switch}</p>
-          {organizations!.map(({ m: mb, f }) => (
+          {agencies > 1 && (
+            <Link role="menuitem" href="/organisation/agence" onClick={() => setOpen(false)} className="mb-1 flex items-center gap-2 rounded px-2 py-2.5 font-semibold transition-app hover:bg-surface-low">
+              <ArrowLeftRight className="size-4" /> {m.organization.changeAgency}
+            </Link>
+          )}
+          {(organizations?.length ?? 0) > 1 && <p className="px-2 pb-1 text-label-sm text-on-surface-variant">{m.organization.switch}</p>}
+          {(organizations?.length ?? 0) > 1 && organizations!.map(({ m: mb, f }) => (
             <button
               key={f.id}
               role="menuitem"
@@ -87,7 +99,8 @@ export function OrganizationSwitcher() {
 
 /** "Active organization" block of the dark sidebar (Bolt layout). */
 export function SidebarOrganization({ platform }: { platform?: boolean }) {
-  const { organization, session, selectOrganization } = useSession();
+  const { organization, agency, session, selectOrganization } = useSession();
+  const agencies = useAgencyCount();
   const { m } = useT(shell);
   const c = useT(common).m;
   const router = useRouter();
@@ -129,6 +142,19 @@ export function SidebarOrganization({ platform }: { platform?: boolean }) {
           </button>
         ) : (
           <div className="mt-1 flex min-h-11 items-center">{label}</div>
+        )}
+        {agency && (
+          <div className="mt-2 border-t border-white/10 pt-2">
+            <p className="flex items-center gap-2 text-label-md text-white/90" title={m.organization.agency}>
+              <MapPin className="size-4 shrink-0 text-sidebar-muted" />
+              <span className="min-w-0 truncate">{agency.name}</span>
+            </p>
+            {agencies > 1 && (
+              <Link href="/organisation/agence" className="-ml-1 mt-1 inline-flex min-h-9 items-center gap-1.5 rounded px-1 text-label-sm font-semibold text-sidebar-muted transition-app hover:bg-white/10 hover:text-white">
+                <ArrowLeftRight className="size-3.5" /> {m.organization.changeAgency}
+              </Link>
+            )}
+          </div>
         )}
       </div>
       {open && many && (

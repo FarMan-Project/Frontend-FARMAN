@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { buildSeed, DEMO_ACCOUNTS } from "@/lib/mock/seed";
-import { commit, scopePenIds, type Ctx } from "@/lib/mock/server";
+import { commit, headquartersOf, scopePenIds, type Ctx } from "@/lib/mock/server";
+import { pensOf } from "@/lib/domain/spaces";
 import type { Command } from "@/lib/mock/commands";
 import type { DB } from "@/lib/domain/types";
 import { latestWeightG } from "@/lib/domain/metrics";
@@ -27,7 +28,7 @@ beforeEach(() => {
 describe("1 · Isolation (R-01)", () => {
   it("keeps the agency manager inside assigned pens and organizations", () => {
     const pens = scopePenIds(db, sup.userId!, sup.organizationId!);
-    const organizationPens = db.pens.filter((p) => p.organizationId === sup.organizationId);
+    const organizationPens = pensOf(db, sup.organizationId!);
     expect(pens.length).toBeGreaterThan(0);
     expect(pens.length).toBeLessThan(organizationPens.length);
     const other = db.organizations.find((f) => f.id !== sup.organizationId && !db.memberships.some((m) => m.userId === sup.userId && m.organizationId === f.id))!;
@@ -36,31 +37,32 @@ describe("1 · Isolation (R-01)", () => {
 
   it("refuses farming commands to the super-admin", () => {
     const admin = { userId: user(DEMO_ACCOUNTS.admin), organizationId: owner.organizationId };
-    expect(run(admin, { type: "line.save", payload: { name: "L", vocation: "broiler", description: "" } }).message).toBe("forbidden");
+    expect(run(admin, { type: "space.save", payload: { spaceType: "line", name: "L", vocation: "broiler", description: "" } }).message).toBe("forbidden");
   });
 });
 
 describe("2 · Onboarding (SA-02, PR-01, PR-02)", () => {
-  it("registers an organization, configures it, invites an agency manager who sees pens only once assigned", () => {
+  it("registers an organization, configures it, invites an agency manager who sees pens only once appointed", () => {
     const reg = run({ userId: null, organizationId: null }, { type: "auth.register", payload: { requestId: "req-1", name: "Awa Test", email: "awa@test.cm", phone: "", password: "motdepasse1", organizationName: "Ferme Test", longName: "", activityTypeCode: "POULTRY_BROILER", cityId: "yaounde", language: "fr" } });
     expect(reg.status).toBe("confirmed");
     const me: Ctx = { userId: reg.message!, organizationId: reg.entityId! };
     // v2, phase 2 : la demande est validée par la plateforme avant toute configuration.
     run({ userId: user(DEMO_ACCOUNTS.admin), organizationId: null }, { type: "organization.approve", payload: { organizationId: me.organizationId!, reason: "" } });
 
-    const line = run(me, { type: "line.save", payload: { name: "Chair 1", vocation: "broiler", description: "" } });
-    const pen = run(me, { type: "pen.save", payload: { lineId: line.entityId!, name: "Enclos 1", type: "closed", capacity: 500, unit: "birds", equipment: [], state: "active" } });
+    const line = run(me, { type: "space.save", payload: { spaceType: "line", name: "Chair 1", vocation: "broiler", description: "" } });
+    const pen = run(me, { type: "space.save", payload: { spaceType: "pen", parentSpaceId: line.entityId!, name: "Enclos 1", description: "", pen: { type: "closed", capacity: 500, unit: "birds", equipment: [], state: "active" } } });
     const cat = run(me, { type: "category.save", payload: { name: "Démarrage", vocation: "broiler", minAgeDays: 0, maxAgeDays: 10 } });
     expect([line.status, pen.status, cat.status]).toEqual(["confirmed", "confirmed", "confirmed"]);
 
-    const inv = run(me, { type: "member.invite", payload: { contact: "nouveau@test.cm", role: "agency_manager", penIds: [], lineIds: [], validFrom: today } });
+    const inv = run(me, { type: "member.invite", payload: { contact: "nouveau@test.cm", role: "agency_manager", agencyIds: [], validFrom: today } });
     expect(inv.message).toBe("invited");
     const acc = run({ userId: null, organizationId: null }, { type: "invitation.accept", payload: { token: inv.entityId!, name: "Paul Test", password: "motdepasse1" } });
     expect(acc.status).toBe("confirmed");
     const newSup = acc.message!;
     expect(scopePenIds(db, newSup, me.organizationId!)).toEqual([]);
 
-    run(me, { type: "assignment.set", payload: { userId: newSup, penIds: [pen.entityId!], lineIds: [], validFrom: today } });
+    // 3.2 : le business owner nomme le responsable de l'agence ; il voit alors tous ses enclos.
+    run(me, { type: "responsibility.set", payload: { agencyId: headquartersOf(db, me.organizationId!)!.id, userId: newSup, validFrom: today } });
     expect(scopePenIds(db, newSup, me.organizationId!)).toEqual([pen.entityId]);
   });
 });
@@ -95,10 +97,11 @@ describe("4 · Biological cycle (R-02 subset)", () => {
     const chk = run(owner, { type: "chickReceipt.create", payload: { supplierId, vocation: "broiler", breedId: breed, quantity: 80, unitCost: 500, activityDate: today } });
     expect(db.notifications.some((n) => n.userId === sup.userId && n.href === "/agence/lots/installer")).toBe(true);
 
-    // A new 200-bird pen assigned to the agency manager: 80 + 30 fit, 100 more does not without a waiver.
-    const lineId = db.lines.find((l) => l.organizationId === owner.organizationId && l.vocation === "broiler")!.id;
-    const penId = run(owner, { type: "pen.save", payload: { lineId, name: "Enclos test", type: "closed", capacity: 200, unit: "birds", equipment: [], state: "active" } }).entityId!;
-    run(owner, { type: "assignment.set", payload: { userId: sup.userId!, penIds: [...scopePenIds(db, sup.userId!, sup.organizationId!), penId], lineIds: [], validFrom: today } });
+    // A new 200-bird pen in the agency the manager leads: 80 + 30 fit, 100 more does not without a waiver.
+    const hq = headquartersOf(db, owner.organizationId!)!.id;
+    const lineId = db.spaces.find((l) => l.agencyId === hq && l.spaceType === "line" && l.vocation === "broiler")!.id;
+    const penId = run(owner, { type: "space.save", payload: { spaceType: "pen", parentSpaceId: lineId, name: "Enclos test", description: "", pen: { type: "closed", capacity: 200, unit: "birds", equipment: [], state: "active" } } }).entityId!;
+    expect(scopePenIds(db, sup.userId!, sup.organizationId!)).toContain(penId);
     const install = (batchId: string, count: number, extra: object = {}) =>
       run(sup, { type: "batch.install", payload: { batchId, vocation: "broiler", breedId: breed, hatchDate: today, hatchEstimated: false, count, penId, name: batchId, ...extra } });
     expect(install("b-80", 80, { chickReceiptId: chk.entityId }).status).toBe("confirmed");
@@ -149,16 +152,16 @@ describe("4 · Biological cycle (R-02 subset)", () => {
 
 describe("5 · Offline arbitration (TR-03, TR-04)", () => {
   it("turns the second of two concurrent 30 kg consumptions from 50 kg into an owner-visible anomaly", () => {
+    // Phase 3 : une agence n'a qu'un responsable ; la seconde saisie vient du business owner, sur le même stock du siège.
     const item = run(owner, { type: "item.save", payload: { name: "Aliment partagé", category: "feed", unit: "kg", alertThreshold: 0 } }).entityId!;
     const supplierId = db.suppliers.find((s) => s.organizationId === owner.organizationId)!.id;
     run(owner, { type: "receipt.create", payload: { itemId: item, supplierId, donation: false, activityDate: today, quantity: 50, unitCost: 400 } });
-    const sup2: Ctx = { userId: user(DEMO_ACCOUNTS.agencyManager2), organizationId: owner.organizationId };
     const feed = (who: Ctx) => {
-      const b = db.batches.find((x) => scopePenIds(db, who.userId!, who.organizationId!).includes(x.penId) && x.state !== "closed")!;
+      const b = db.batches.find((x) => scopePenIds(db, sup.userId!, sup.organizationId!).includes(x.penId) && x.state !== "closed")!;
       return run(who, { type: "journal.record", payload: { batchId: b.id, penId: b.penId, type: "feed", activityDate: today, feedItemId: item, feedKg: 30 } });
     };
     expect(feed(sup).anomaly).toBeUndefined();
-    const second = feed(sup2);
+    const second = feed(owner);
     expect(second.status).toBe("confirmed"); // the field fact is kept
     expect(second.anomaly).toBe("insufficient_stock");
     expect(db.anomalies.filter((a) => a.organizationId === owner.organizationId && a.status === "open" && a.kind === "insufficient_stock")).not.toHaveLength(0);

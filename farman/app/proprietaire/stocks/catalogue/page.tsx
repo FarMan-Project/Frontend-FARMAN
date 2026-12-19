@@ -13,7 +13,7 @@ import { Tabs } from "@/components/ui/Tabs";
 import { useT } from "@/lib/i18n/provider";
 import { owner } from "@/lib/i18n/messages/owner";
 import { common } from "@/lib/i18n/messages/common";
-import { useOrganizationData } from "@/lib/services/scope";
+import { useScopedData } from "@/lib/services/scope";
 import { useCommand } from "@/lib/services/useCommand";
 import type { Item, ItemCategory, Supplier } from "@/lib/domain/types";
 
@@ -28,7 +28,7 @@ export default function CataloguePage() {
   const [showArchived, setShowArchived] = useState(false);
   const [item, setItem] = useState<Partial<Item> | null>(null);
   const [sup, setSup] = useState<Partial<Supplier> | null>(null);
-  const data = useOrganizationData((db, s) => ({
+  const data = useScopedData((db, s) => ({
     items: db.items.filter((x) => x.organizationId === s.organizationId),
     suppliers: db.suppliers.filter((x) => x.organizationId === s.organizationId),
     units: db.units.filter((u) => u.organizationId === s.organizationId),

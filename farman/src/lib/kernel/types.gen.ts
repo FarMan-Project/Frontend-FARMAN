@@ -1,6 +1,6 @@
 // Fichier généré par scripts/kernel-types.mjs : ne pas modifier à la main.
 // Source : docs/kernel/openapi-2026-12-18.json (IWM Backend API 0.1.0-SNAPSHOT).
-// 251 chemins et 383 schémas retenus sur 1737 chemins.
+// 257 chemins et 398 schémas retenus sur 1737 chemins.
 
 export interface paths {
     "/api/settings/agency/{agencyId}": {
@@ -12,6 +12,54 @@ export interface paths {
         };
         get: operations["getAgencyOptions_2"];
         put: operations["updateAgencyOptions_2"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/payroll/employees/{payrollEmployeeId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_7"];
+        put: operations["update_7"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/payroll/employees/{payrollEmployeeId}/deactivate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["deactivate"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/payroll/employees/data-source": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getDataSource"];
+        put: operations["setDataSource"];
         post?: never;
         delete?: never;
         options?: never;
@@ -301,6 +349,38 @@ export interface paths {
         get?: never;
         put: operations["updateMyIdentity"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/payroll/employees": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_19"];
+        put?: never;
+        post: operations["create_14"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/payroll/employees/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["importCsv"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2931,6 +3011,22 @@ export interface paths {
         patch: operations["defineAccountingAccount_3"];
         trace?: never;
     };
+    "/api/v1/payroll/employees/template": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["template"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/suppliers/without-bank-account": {
         parameters: {
             query?: never;
@@ -5382,6 +5478,24 @@ export interface components {
             /** Format: date-time */
             timestamp?: string;
         };
+        ApiResponseCsvTemplateResponse: {
+            success?: boolean;
+            data?: components["schemas"]["CsvTemplateResponse"];
+            message?: string;
+            errorCode?: string;
+            /** Format: date-time */
+            timestamp?: string;
+        };
+        CsvTemplateResponse: {
+            csv?: string;
+            columns?: components["schemas"]["CsvColumnSpec"][];
+        };
+        CsvColumnSpec: {
+            header?: string;
+            required?: boolean;
+            example?: string;
+            acceptedValues?: string[];
+        };
         ThirdPartyFollowUpRequest: {
             /** Format: date-time */
             contactedAt?: string;
@@ -7764,6 +7878,103 @@ export interface components {
             /** Format: date-time */
             timestamp?: string;
         };
+        ApiResponseCsvImportReport: {
+            success?: boolean;
+            data?: components["schemas"]["CsvImportReport"];
+            message?: string;
+            errorCode?: string;
+            /** Format: date-time */
+            timestamp?: string;
+        };
+        CsvImportReport: {
+            /** Format: int32 */
+            total?: number;
+            /** Format: int32 */
+            created?: number;
+            /** Format: int32 */
+            updated?: number;
+            errors?: components["schemas"]["CsvRowError"][];
+        };
+        CsvRowError: {
+            /** Format: int32 */
+            line?: number;
+            matricule?: string;
+            message?: string;
+        };
+        CsvImportRequest: {
+            csv?: string;
+        };
+        ApiResponsePayrollEmployeeResponse: {
+            success?: boolean;
+            data?: components["schemas"]["PayrollEmployeeResponse"];
+            message?: string;
+            errorCode?: string;
+            /** Format: date-time */
+            timestamp?: string;
+        };
+        PayrollEmployeeResponse: {
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            organizationId?: string;
+            /** Format: uuid */
+            agencyId?: string;
+            /** Format: uuid */
+            actorId?: string;
+            matricule?: string;
+            displayName?: string;
+            email?: string;
+            socialSecurityNo?: string;
+            /** Format: int32 */
+            categorie?: number;
+            echelon?: string;
+            departmentCode?: string;
+            /** Format: date */
+            hireDate?: string;
+            /** Format: date */
+            departureDate?: string;
+            maritalStatus?: string;
+            /** Format: int32 */
+            dependentChildren?: number;
+            baseSalary?: number;
+            benefitsInKind?: number;
+            position?: string;
+            paymentChannel?: string;
+            accountRef?: string;
+            active?: boolean;
+        };
+        UpsertPayrollEmployeeRequest: {
+            /** Format: uuid */
+            organizationId?: string;
+            /** Format: uuid */
+            agencyId?: string;
+            matricule?: string;
+            displayName?: string;
+            email?: string;
+            socialSecurityNo?: string;
+            /** Format: int32 */
+            categorie?: number;
+            echelon?: string;
+            departmentCode?: string;
+            /** Format: date */
+            hireDate?: string;
+            maritalStatus?: string;
+            /** Format: int32 */
+            dependentChildren?: number;
+            baseSalary?: number;
+            benefitsInKind?: number;
+            position?: string;
+            paymentChannel?: string;
+            accountRef?: string;
+        };
+        ApiResponseListPayrollEmployeeResponse: {
+            success?: boolean;
+            data?: components["schemas"]["PayrollEmployeeResponse"][];
+            message?: string;
+            errorCode?: string;
+            /** Format: date-time */
+            timestamp?: string;
+        };
         ApiResponseActorResponse: {
             success?: boolean;
             data?: components["schemas"]["ActorResponse"];
@@ -8154,6 +8365,24 @@ export interface components {
             /** Format: date-time */
             timestamp?: string;
         };
+        ApiResponseDataSourceResponse: {
+            success?: boolean;
+            data?: components["schemas"]["DataSourceResponse"];
+            message?: string;
+            errorCode?: string;
+            /** Format: date-time */
+            timestamp?: string;
+        };
+        DataSourceResponse: {
+            source?: string;
+        };
+        DataSourceRequest: {
+            source?: string;
+        };
+        DeactivateRequest: {
+            /** Format: date */
+            departureDate?: string;
+        };
         ApiResponseAppBusinessSettingsResponse: {
             success?: boolean;
             data?: components["schemas"]["AppBusinessSettingsResponse"];
@@ -8261,6 +8490,128 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseAppBusinessSettingsResponse"];
+                };
+            };
+        };
+    };
+    get_7: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                payrollEmployeeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePayrollEmployeeResponse"];
+                };
+            };
+        };
+    };
+    update_7: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                payrollEmployeeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpsertPayrollEmployeeRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePayrollEmployeeResponse"];
+                };
+            };
+        };
+    };
+    deactivate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                payrollEmployeeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["DeactivateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePayrollEmployeeResponse"];
+                };
+            };
+        };
+    };
+    getDataSource: {
+        parameters: {
+            query: {
+                organizationId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseDataSourceResponse"];
+                };
+            };
+        };
+    };
+    setDataSource: {
+        parameters: {
+            query: {
+                organizationId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DataSourceRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseDataSourceResponse"];
                 };
             };
         };
@@ -8878,6 +9229,78 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseActorResponse"];
+                };
+            };
+        };
+    };
+    list_19: {
+        parameters: {
+            query: {
+                organizationId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseListPayrollEmployeeResponse"];
+                };
+            };
+        };
+    };
+    create_14: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpsertPayrollEmployeeRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePayrollEmployeeResponse"];
+                };
+            };
+        };
+    };
+    importCsv: {
+        parameters: {
+            query: {
+                organizationId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CsvImportRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseCsvImportReport"];
                 };
             };
         };
@@ -13885,6 +14308,26 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseThirdPartyResponse"];
+                };
+            };
+        };
+    };
+    template: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseCsvTemplateResponse"];
                 };
             };
         };

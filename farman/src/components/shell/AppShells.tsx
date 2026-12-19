@@ -9,6 +9,7 @@ import {
   CalendarCheck2,
   ChevronRight,
   ClipboardPen,
+  Contact,
   CloudDownload,
   Egg,
   Gauge,
@@ -234,9 +235,11 @@ export function OwnerShell({ children }: { children: ReactNode }) {
     {
       label: m.nav.groupOrganization,
       items: [
+        { href: "/proprietaire/agences", label: m.nav.agencies, icon: <Building2 /> },
         { href: "/proprietaire/espaces", label: m.nav.spaces, icon: <LayoutGrid /> },
         { href: "/proprietaire/referentiels", label: m.nav.referentials, icon: <SlidersHorizontal /> },
         { href: "/proprietaire/equipe", label: m.nav.team, icon: <Users /> },
+        { href: "/proprietaire/personnel", label: m.nav.staff, icon: <Contact /> },
         { href: "/proprietaire/parametres", label: m.nav.settings, icon: <Settings2 /> },
       ],
     },
@@ -291,7 +294,7 @@ export function AgencyShell({ children }: { children: ReactNode }) {
   const { organization } = useSession();
   const pathname = usePathname();
   const lotsMatch = ["/agence/lots", "/agence/enclos"];
-  const meMatch = ["/agence/moi", "/agence/synchronisation", "/agence/preparation", "/compte/profil"];
+  const meMatch = ["/agence/moi", "/agence/synchronisation", "/agence/preparation", "/agence/espaces", "/agence/personnel", "/compte/profil"];
   const items: NavItem[] = [
     { href: "/agence", label: m.nav.day, icon: <CalendarCheck2 />, exact: true },
     { href: "/agence/lots", label: m.nav.lots, icon: <Egg />, match: lotsMatch },
@@ -315,6 +318,13 @@ export function AgencyShell({ children }: { children: ReactNode }) {
       items: [
         { href: "/agence/lots", label: m.nav.lots, icon: <Egg />, match: ["/agence/enclos"], exclude: ["/agence/lots/installer"] },
         { href: "/notifications", label: m.nav.alerts, icon: <TriangleAlert /> },
+      ],
+    },
+    {
+      label: m.nav.groupOrganization,
+      items: [
+        { href: "/agence/espaces", label: m.nav.spaces, icon: <LayoutGrid /> },
+        { href: "/agence/personnel", label: m.nav.staffRequests, icon: <Contact /> },
       ],
     },
     {

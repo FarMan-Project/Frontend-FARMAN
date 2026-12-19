@@ -11,45 +11,75 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { PageSkeleton } from "@/components/ui/States";
 import { useT } from "@/lib/i18n/provider";
 import { owner } from "@/lib/i18n/messages/owner";
-import { common } from "@/lib/i18n/messages/common";
-import { useOrganizationData } from "@/lib/services/scope";
+import { common, errorText } from "@/lib/i18n/messages/common";
+import { org } from "@/lib/i18n/messages/organization";
+import { useScopedData } from "@/lib/services/scope";
 import { useCommand } from "@/lib/services/useCommand";
 import { todayISO } from "@/lib/format";
 
+interface AgencyOption {
+  id: string;
+  name: string;
+  type: "site" | "depot";
+  /** Responsable en cours, s'il en a un autre que le membre réaffecté. */
+  manager?: string;
+}
+
 export function InviteView() {
+  const params = useSearchParams();
+  const memberId = params.get("membre");
+  const { m: o, f, lang } = useT(org);
+  const data = useScopedData(
+    (db, s) => {
+      const today = todayISO();
+      const current = (agencyId: string) => db.responsibilities.find((r) => r.agencyId === agencyId && r.validFrom <= today && (!r.validTo || r.validTo >= today)) ?? db.responsibilities.find((r) => r.agencyId === agencyId && !r.validTo);
+      const nameOf = (userId: string) => (userId.startsWith("pending:") ? f(o.agencies.invited, { contact: db.invitations.find((i) => i.token === userId.slice(8))?.contact ?? "—" }) : (db.users.find((u) => u.id === userId)?.name ?? "—"));
+      const agencies: AgencyOption[] = db.agencies
+        .filter((a) => a.organizationId === s.organizationId && a.status === "active")
+        .sort((a, b) => Number(b.isHeadquarter) - Number(a.isHeadquarter) || a.name.localeCompare(b.name, "fr"))
+        .map((a) => {
+          const r = current(a.id);
+          return { id: a.id, name: a.name, type: a.agencyType, manager: r && r.userId !== memberId ? nameOf(r.userId) : undefined };
+        });
+      const led = memberId ? agencies.filter((a) => current(a.id)?.userId === memberId).map((a) => a.id) : [];
+      return { agencies, led, member: memberId ? db.users.find((u) => u.id === memberId) : undefined };
+    },
+    [memberId, lang],
+  );
+  if (!data) return <PageSkeleton />;
+  return <InviteForm key={memberId ?? "new"} agencies={data.agencies} led={data.led} member={data.member} />;
+}
+
+function InviteForm({ agencies, led, member }: { agencies: AgencyOption[]; led: string[]; member?: { id: string; name: string } }) {
   const { m, f } = useT(owner);
   const iv = m.invite;
   const c = useT(common).m;
-  const params = useSearchParams();
-  const memberId = params.get("membre");
+  const o = useT(org).m;
   const { run, busy } = useCommand();
   const [contact, setContact] = useState("");
   const [validFrom, setValidFrom] = useState(todayISO());
-  const [lines, setLines] = useState<string[]>([]);
-  const [pens, setPens] = useState<string[]>([]);
+  const [picked, setPicked] = useState<string[]>(led);
   const [err, setErr] = useState<string | null>(null);
   const [done, setDone] = useState<{ title: string; link?: string } | null>(null);
-  const data = useOrganizationData((db, s) => ({
-    lines: db.lines.filter((l) => l.organizationId === s.organizationId && !l.archived).map((l) => ({ ...l, pens: db.pens.filter((p) => p.lineId === l.id) })),
-    member: memberId ? db.users.find((u) => u.id === memberId) : undefined,
-  }), [memberId]);
-  if (!data) return <PageSkeleton />;
-  const reassign = !!data.member;
-
-  const toggle = (arr: string[], set: (v: string[]) => void, id: string) => set(arr.includes(id) ? arr.filter((x) => x !== id) : [...arr, id]);
+  const reassign = !!member;
+  const toggle = (id: string) => setPicked((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
 
   const submit = async () => {
     setErr(null);
-    if (lines.length + pens.length === 0) return setErr(iv.noScope);
-    const penIds = pens.filter((p) => !data.lines.some((l) => lines.includes(l.id) && l.pens.some((pp) => pp.id === p)));
     if (reassign) {
-      const r = await run({ type: "assignment.set", payload: { userId: data.member!.id, penIds, lineIds: lines, validFrom } }, { success: iv.reassigned });
-      if (r.ok) setDone({ title: iv.reassigned });
+      // Une nomination par agence cochée, une fin de nomination par agence décochée (D11).
+      const changes = [...picked.filter((id) => !led.includes(id)).map((id) => ({ agencyId: id, userId: member!.id })), ...led.filter((id) => !picked.includes(id)).map((id) => ({ agencyId: id, userId: null }))];
+      for (const ch of changes) {
+        const r = await run({ type: "responsibility.set", payload: { ...ch, validFrom } });
+        if (!r.ok) return;
+      }
+      setDone({ title: iv.reassigned });
       return;
     }
+    if (picked.length === 0) return setErr(iv.noScope);
     if (!contact.trim()) return setErr(c.states.required);
-    const r = await run({ type: "member.invite", payload: { contact, role: "agency_manager", penIds, lineIds: lines, validFrom } });
-    if (!r.ok) return setErr(r.error === "already_member" ? c.errors.already_member : c.errors.generic);
+    const r = await run({ type: "member.invite", payload: { contact, role: "agency_manager", agencyIds: picked, validFrom } }, { silent: true });
+    if (!r.ok) return setErr(errorText(c.errors, r.error));
     if (r.result?.message === "attached") setDone({ title: iv.attached });
     else setDone({ title: iv.invited, link: `${window.location.origin}/invitation/${r.result?.entityId}` });
   };
@@ -84,7 +114,7 @@ export function InviteView() {
       <Button href="/proprietaire/equipe" variant="ghost" size="sm" icon={<ArrowLeft className="size-4" />} className="mb-3">
         {iv.back}
       </Button>
-      <PageHeader title={reassign ? f(iv.reassignTitle, { name: data.member!.name }) : iv.title} description={iv.lead} />
+      <PageHeader title={reassign ? f(iv.reassignTitle, { name: member!.name }) : iv.title} description={iv.lead} />
       <Card className="space-y-6 p-6">
         {!reassign && (
           <Field label={iv.contact} required hint={iv.contactHint}>
@@ -97,39 +127,24 @@ export function InviteView() {
         <fieldset>
           <legend className="text-label-md font-semibold">{iv.scope}</legend>
           <p className="mb-3 text-body-sm text-on-surface-variant">{iv.scopeHint}</p>
-          <div className="space-y-3">
-            {data.lines.map((l) => {
-              const whole = lines.includes(l.id);
+          <ul className="space-y-2">
+            {agencies.map((a) => {
+              const on = picked.includes(a.id);
               return (
-                <div key={l.id} className={cn("rounded-md border p-4 transition-app", whole ? "border-primary bg-primary-container/30" : "border-outline-variant")}>
-                  <label className="flex cursor-pointer items-center gap-3">
-                    <input type="checkbox" className="size-5 accent-[var(--c-primary)]" checked={whole} onChange={() => toggle(lines, setLines, l.id)} />
-                    <span className="font-serif text-headline-sm">{l.name}</span>
-                    <span className="ml-auto text-label-sm text-on-surface-variant">
-                      {iv.wholeLine} · {c.vocation[l.vocation]}
+                <li key={a.id}>
+                  <label className={cn("flex cursor-pointer items-center gap-3 rounded-md border p-4 transition-app", on ? "border-primary bg-primary-container/30" : "border-outline-variant hover:border-outline")}>
+                    <input type="checkbox" className="size-5 accent-[var(--c-primary)]" checked={on} onChange={() => toggle(a.id)} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-serif text-headline-sm">{a.name}</span>
+                      <span className="block text-body-sm text-on-surface-variant">
+                        {o.agencies.types[a.type]} · {a.manager ? (on ? f(iv.replaces, { name: a.manager }) : a.manager) : o.agencies.noManager}
+                      </span>
                     </span>
                   </label>
-                  <div className="mt-3 flex flex-wrap gap-2 pl-8">
-                    {l.pens.map((p) => {
-                      const on = whole || pens.includes(p.id);
-                      return (
-                        <button
-                          key={p.id}
-                          type="button"
-                          disabled={whole}
-                          aria-pressed={on}
-                          onClick={() => toggle(pens, setPens, p.id)}
-                          className={cn("inline-flex h-10 items-center rounded-full border px-4 text-label-md font-semibold transition-app disabled:opacity-70", on ? "border-primary bg-primary text-on-primary" : "border-outline-variant hover:border-outline")}
-                        >
-                          {p.name}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
+                </li>
               );
             })}
-          </div>
+          </ul>
         </fieldset>
         {err && (
           <p role="alert" className="rounded-md bg-error-container px-4 py-3 text-body-md text-on-error-container">
