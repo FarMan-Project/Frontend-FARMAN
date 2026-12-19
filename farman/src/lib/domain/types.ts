@@ -1,3 +1,5 @@
+import type { BreedingProfile, ProfileVersion } from "./profiles";
+
 // FarMan domain model. Every organization-scoped entity carries organizationId (R1).
 // Organization > Agency (operating site) > spaces (lines, pens) > batches.
 
@@ -175,8 +177,6 @@ export interface Invitation {
   invitedBy: ID;
 }
 
-export type Vocation = "broiler" | "layer_eggs" | "layer_chicks" | "broiler_chicks";
-export const VOCATIONS: Vocation[] = ["layer_eggs", "broiler", "layer_chicks", "broiler_chicks"];
 
 /**
  * Espace physique d'une agence (Kernel PhysicalSpaceResponse) : un arbre de regroupements (bâtiment, ligne)
@@ -195,20 +195,21 @@ interface SpaceBase {
   active: boolean;
 }
 
-/** Regroupement d'espaces. Une ligne porte la vocation de ses enclos. */
+/** Regroupement d'espaces. Une ligne porte le profil d'élevage de ses enclos. */
 export interface SpaceGroup extends SpaceBase {
   spaceType: "building" | "line";
-  vocation?: Vocation;
+  /** Profil d'élevage (4a.5), hérité par les espaces contenus. */
+  profileId?: ID;
   capacity: 0;
 }
 
 export type PenType = "closed" | "open" | "brooder" | "incubator";
 export type PenState = "active" | "sanitary_break" | "out_of_service";
 
-/** Enclos : l'espace qui héberge les lots. Sa vocation est la sienne, ou celle de son plus proche ancêtre. */
+/** Enclos : l'espace qui héberge les lots. Son profil est le sien, ou celui de son plus proche ancêtre. */
 export interface Pen extends SpaceBase {
   spaceType: "pen";
-  vocation?: Vocation;
+  profileId?: ID;
   type: PenType;
   capacity: number;
   unit: "birds" | "eggs";
@@ -223,7 +224,8 @@ export interface Category {
   id: ID;
   organizationId: ID;
   name: string;
-  vocation: Vocation;
+  /** Profil d'élevage : une catégorie est un stade de ce profil. */
+  profileId: ID;
   minAgeDays: number;
   maxAgeDays: number;
   minWeightG?: number;
@@ -236,7 +238,7 @@ export interface Breed {
   id: ID;
   organizationId: ID;
   name: string;
-  vocation: Vocation;
+  profileId: ID;
   archived: boolean;
 }
 
@@ -338,7 +340,7 @@ export interface ChickReceipt {
   organizationId: ID;
   agencyId: ID;
   supplierId: ID;
-  vocation: Vocation;
+  profileId: ID;
   breedId: ID;
   quantity: number;
   unitCost: number;
@@ -354,7 +356,9 @@ export interface Batch {
   agencyId: ID;
   code: string;
   name: string;
-  vocation: Vocation;
+  profileId: ID;
+  /** Version du profil à l'installation, gardée pour la traçabilité. */
+  profileVersion: number;
   breedId: ID;
   hatchDate: ISODate;
   hatchEstimated: boolean;
@@ -390,7 +394,8 @@ export interface BatchEvent {
   by: ID;
 }
 
-export type JournalType = "feed" | "water" | "eggs" | "mortality" | "weighing" | "observation";
+/** Nature d'une saisie : les mesures intégrées, et `measure` pour une mesure libre d'un profil. */
+export type JournalType = "feed" | "water" | "eggs" | "mortality" | "weighing" | "observation" | "measure";
 export interface JournalEntry {
   id: ID;
   organizationId: ID;
@@ -415,6 +420,9 @@ export interface JournalEntry {
   sampleWeightKg?: number;
   method?: string;
   note?: string;
+  /** Mesure libre (type `measure`) : code de la mesure dans le profil, et valeur dans son unité. */
+  measureCode?: string;
+  value?: number;
   valuedCost?: number; // owner only
 }
 
@@ -464,7 +472,9 @@ export interface Loss {
   recordedAt: ISODateTime;
 }
 
-export type OutputProduct = "eggs_standard" | "eggs_downgraded" | "chicks" | "broilers" | "culled_hens";
+export type OutputProduct = "eggs_standard" | "eggs_downgraded" | "chicks" | "broilers" | "culled_hens" | "fattening_pigs" | "piglets" | "culled_sows";
+/** Tous les produits de sortie ; chaque agence a une ligne de stock de sortie par produit. */
+export const OUTPUT_PRODUCTS: OutputProduct[] = ["eggs_standard", "eggs_downgraded", "chicks", "broilers", "culled_hens", "fattening_pigs", "piglets", "culled_sows"];
 export interface OutputStock {
   organizationId: ID;
   agencyId: ID;
@@ -592,6 +602,8 @@ export interface DB {
   responsibilities: OperationalResponsibility[];
   staff: StaffMember[];
   staffRequests: StaffRequest[];
+  profiles: BreedingProfile[];
+  profileHistory: ProfileVersion[];
   categories: Category[];
   breeds: Breed[];
   units: Unit[];

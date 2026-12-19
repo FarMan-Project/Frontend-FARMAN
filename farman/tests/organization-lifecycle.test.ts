@@ -145,6 +145,6 @@ describe("plateforme", () => {
   it("le super-admin ne reçoit aucune donnée d'élevage", () => {
     const r = run(admin, { type: "organization.approve", payload: { organizationId: org("FM-004").id, reason: "" } });
     expect(Object.keys(r).sort()).toEqual(["entityId", "status"]);
-    expect(run({ ...admin, organizationId: org("FM-001").id }, { type: "space.save", payload: { spaceType: "line", name: "L", vocation: "broiler", description: "" } }).message).toBe("forbidden");
+    expect(run({ ...admin, organizationId: org("FM-001").id }, { type: "space.save", payload: { spaceType: "line", name: "L", profileId: "x", description: "" } }).message).toBe("forbidden");
   });
 });

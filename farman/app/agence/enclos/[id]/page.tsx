@@ -16,7 +16,8 @@ import { common } from "@/lib/i18n/messages/common";
 import { useScopedData } from "@/lib/services/scope";
 import { penOccupancy, ageInDays } from "@/lib/domain/rules";
 import { formatAge, formatDate, formatNumber, todayISO } from "@/lib/format";
-import { findPen, pathOf } from "@/lib/domain/spaces";
+import { findPen, pathOf, profileIdOf } from "@/lib/domain/spaces";
+import { measureOf, profileById, spaceTermOf, textIn } from "@/lib/domain/profiles";
 
 export default function PenDetail() {
   const { id } = useParams<{ id: string }>();
@@ -29,8 +30,10 @@ export default function PenDetail() {
       const pen = findPen(db, id)!;
       const batches = db.batches.filter((b) => b.penId === id && b.state !== "closed");
       const ids = new Set(batches.map((b) => b.id));
+      const profile = profileById(db, profileIdOf(db, pen));
       return {
         pen,
+        profile,
         path: pathOf(db, pen),
         organization: db.organizations.find((f) => f.id === s.organizationId)!,
         batches,
@@ -57,7 +60,8 @@ export default function PenDetail() {
         <div>
           <h1 className="font-serif text-[2rem] font-bold leading-tight">{data.pen.name}</h1>
           <p className="text-body-lg text-on-surface-variant">
-            {c.penType[data.pen.type]} · {c.penState[data.pen.state]}
+            {spaceTermOf(data.profile, lang, c.penType[data.pen.type])}
+            {data.profile && ` · ${textIn(data.profile.name, lang)}`} · {c.penType[data.pen.type]} · {c.penState[data.pen.state]}
           </p>
         </div>
         {data.batches.length > 0 && data.pen.state !== "sanitary_break" && (
@@ -121,7 +125,10 @@ export default function PenDetail() {
             <ul className="divide-y divide-outline-variant">
               {data.last.map((j) => (
                 <li key={j.id} className="flex items-center justify-between px-5 py-3 text-body-md">
-                  <span className="font-semibold">{c.journalType[j.type]}</span>
+                  <span className="font-semibold">{(() => {
+                    const x = measureOf(data.profile, j);
+                    return x ? textIn(x.label, lang) : c.journalType[j.type];
+                  })()}</span>
                   <span className="font-mono text-on-surface-variant">{formatDate(j.activityDate)}</span>
                 </li>
               ))}

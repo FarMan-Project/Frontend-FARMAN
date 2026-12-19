@@ -1,7 +1,7 @@
 // Espaces physiques d'une agence : arbre de regroupements et d'enclos (Kernel …/agencies/{agencyId}/physical-spaces).
 import type { Pen, PhysicalSpace, SpaceGroup } from "@/lib/domain/types";
 import { penOccupancy } from "@/lib/domain/rules";
-import { descendantsOf, findSpace, isGroup, isPen, vocationOf } from "@/lib/domain/spaces";
+import { descendantsOf, findSpace, isGroup, isPen, profileIdOf } from "@/lib/domain/spaces";
 import { uid } from "../util";
 import { Refusal, refuse, audit, defineHandlers, nextSeq, requireActiveAgency, scopeAgencyIds } from "../core";
 
@@ -26,9 +26,10 @@ export const physicalSpacesHandlers = defineHandlers({
     if (p.spaceType === "pen" && agency.agencyType === "depot") refuse("depot_no_pens"); // un dépôt n'élève pas (D10)
     if (existing && existing.spaceType !== p.spaceType) refuse("space_type_locked");
     if (existing && parent && (parent.id === existing.id || descendantsOf(db, existing.id).some((d) => d.id === parent.id))) refuse("space_cycle");
-    if (p.spaceType === "line" && !p.vocation) refuse("vocation_required");
+    if (p.spaceType === "line" && !p.profileId) refuse("profile_required");
+    if (p.profileId && !db.profiles.some((x) => x.id === p.profileId && x.organizationId === ctx.organizationId)) refuse("invalid_profile");
     const levelNumber = parent ? parent.levelNumber + 1 : 0;
-    const base = { parentSpaceId: parent?.id, name: p.name.trim(), description: p.description, vocation: p.vocation, levelNumber };
+    const base = { parentSpaceId: parent?.id, name: p.name.trim(), description: p.description, profileId: p.profileId, levelNumber };
 
     if (existing) {
       if (p.active === false && existing.active) {
@@ -46,7 +47,10 @@ export const physicalSpacesHandlers = defineHandlers({
       } else {
         Object.assign(existing, base, { active: p.active ?? existing.active });
       }
-      if (!vocationOf(db, existing) && isPen(existing)) refuse("vocation_required");
+      if (!profileIdOf(db, existing) && isPen(existing)) refuse("profile_required");
+      // Les lots en cours gardent leur profil : on ne rattache pas leur enclos à un autre profil.
+      const pens = [existing, ...descendantsOf(db, existing.id)].filter(isPen);
+      if (pens.some((pen) => db.batches.some((b) => b.penId === pen.id && b.state !== "closed" && b.profileId !== profileIdOf(db, pen)))) refuse("space_profile_in_use");
       // Profondeur des descendants après un déplacement.
       for (const d of descendantsOf(db, existing.id)) d.levelNumber = (findSpace(db, d.parentSpaceId)?.levelNumber ?? 0) + 1;
       audit(db, ctx, "space.update", existing.name);
@@ -59,7 +63,7 @@ export const physicalSpacesHandlers = defineHandlers({
       const q = p.pen;
       if (!q || !(q.capacity > 0)) return refuse("capacity_positive");
       space = { ...common, spaceType: "pen", type: q.type, capacity: q.capacity, unit: q.unit, equipment: q.equipment, state: "active", version: 1 } satisfies Pen;
-      if (!vocationOf(db, space)) refuse("vocation_required");
+      if (!profileIdOf(db, space)) refuse("profile_required");
     } else {
       space = { ...common, spaceType: p.spaceType, capacity: 0 } satisfies SpaceGroup;
     }

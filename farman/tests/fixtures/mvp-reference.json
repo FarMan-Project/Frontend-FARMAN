@@ -1,0 +1,305 @@
+{
+  "seed": {
+    "batches": [
+      {
+        "code": "CHR-2026-012",
+        "state": "installed",
+        "currentCount": 728,
+        "category": "Finition",
+        "mortality": 2.405063,
+        "weight": 1313.666667,
+        "fcr": 2.010274,
+        "ration": null,
+        "laying": null,
+        "transitions": [
+          "exiting"
+        ],
+        "proposed": null,
+        "journal": {
+          "feed": 29,
+          "water": 29,
+          "mortality": 17,
+          "observation": 4,
+          "weighing": 4
+        }
+      },
+      {
+        "code": "CHR-2026-014",
+        "state": "installed",
+        "currentCount": 947,
+        "category": "Démarrage",
+        "mortality": 0.833333,
+        "weight": 404.333333,
+        "fcr": 1.994173,
+        "ration": 78.141499,
+        "laying": null,
+        "transitions": [
+          "exiting"
+        ],
+        "proposed": null,
+        "journal": {
+          "feed": 14,
+          "water": 14,
+          "observation": 3,
+          "mortality": 7,
+          "weighing": 2
+        }
+      },
+      {
+        "code": "CHR-2026-015",
+        "state": "installed",
+        "currentCount": 639,
+        "category": "Démarrage",
+        "mortality": 0.923077,
+        "weight": 145.333333,
+        "fcr": 4.14249,
+        "ration": 62.597809,
+        "laying": null,
+        "transitions": [
+          "exiting"
+        ],
+        "proposed": null,
+        "journal": {
+          "feed": 10,
+          "water": 10,
+          "mortality": 6,
+          "observation": 1,
+          "weighing": 1
+        }
+      },
+      {
+        "code": "PON-2026-004",
+        "state": "in_production",
+        "currentCount": 1409,
+        "category": "Pondeuse",
+        "mortality": 1.283784,
+        "weight": 1997.666667,
+        "fcr": null,
+        "ration": 114.265436,
+        "laying": 91.554294,
+        "transitions": [
+          "exiting"
+        ],
+        "proposed": null,
+        "journal": {
+          "feed": 46,
+          "water": 46,
+          "eggs": 46,
+          "mortality": 19,
+          "weighing": 7,
+          "observation": 1
+        }
+      },
+      {
+        "code": "PON-2026-009",
+        "state": "in_production",
+        "currentCount": 1397,
+        "category": "Pondeuse",
+        "mortality": 1.655172,
+        "weight": 1641.333333,
+        "fcr": null,
+        "ration": null,
+        "laying": null,
+        "transitions": [
+          "exiting"
+        ],
+        "proposed": null,
+        "journal": {
+          "feed": 45,
+          "water": 45,
+          "weighing": 6,
+          "mortality": 24,
+          "eggs": 3
+        }
+      },
+      {
+        "code": "PON-2026-011",
+        "state": "installed",
+        "currentCount": 1721,
+        "category": "Poussin",
+        "mortality": 4.450549,
+        "weight": 210.666667,
+        "fcr": null,
+        "ration": null,
+        "laying": null,
+        "transitions": [
+          "in_production"
+        ],
+        "proposed": null,
+        "journal": {
+          "feed": 20,
+          "water": 20,
+          "mortality": 19,
+          "observation": 3,
+          "weighing": 2
+        }
+      },
+      {
+        "code": "PSP-2026-003",
+        "state": "in_production",
+        "currentCount": 595,
+        "category": "Reproductrice",
+        "mortality": 0,
+        "weight": 1893,
+        "fcr": null,
+        "ration": 115.966387,
+        "laying": null,
+        "transitions": [
+          "exiting"
+        ],
+        "proposed": null,
+        "journal": {
+          "feed": 46,
+          "water": 46,
+          "weighing": 6,
+          "observation": 6
+        }
+      },
+      {
+        "code": "CHR-2026-003",
+        "state": "installed",
+        "currentCount": 562,
+        "category": "Croissance",
+        "mortality": 2.413793,
+        "weight": 821,
+        "fcr": 2.450924,
+        "ration": 126.33452,
+        "laying": null,
+        "transitions": [
+          "exiting"
+        ],
+        "proposed": null,
+        "journal": {
+          "feed": 25,
+          "water": 25,
+          "mortality": 14,
+          "weighing": 3,
+          "observation": 2
+        }
+      }
+    ],
+    "alerts": [
+      "late_entry|Enclos C1|2026-12-17|1 j|warning",
+      "low_stock|Aliment finition chair|-215 kg|600 kg|critical",
+      "low_stock|Vaccin Gumboro|-3472 dose|2500 dose|critical",
+      "low_stock|Vaccin Newcastle|-5653 dose|2000 dose|critical",
+      "low_stock|Vaccin variole aviaire|-944 dose|500 dose|critical",
+      "mortality|PON-2026-011|1.51 %|0.5 %|critical",
+      "vaccine_due|CHR-2026-012|Rappel Gumboro|2026-12-16|critical",
+      "vaccine_due|CHR-2026-015|Newcastle + Bronchite (HB1)|2026-12-16|critical",
+      "low_stock|Aliment démarrage chair|128 kg|200 kg|warning",
+      "low_stock|Aliment finition chair|0 kg|200 kg|critical"
+    ],
+    "checklist": {
+      "hasLine": true,
+      "hasPen": true,
+      "categoriesOk": true,
+      "missing": 0
+    }
+  },
+  "replay": {
+    "results": {
+      "eggsOk": [
+        "confirmed",
+        null,
+        null
+      ],
+      "eggsUnbalanced": [
+        "rejected",
+        "eggs_unbalanced",
+        null
+      ],
+      "feedOk": [
+        "confirmed",
+        null,
+        null
+      ],
+      "feedZero": [
+        "rejected",
+        "invalid_quantity",
+        null
+      ],
+      "waterOk": [
+        "confirmed",
+        null,
+        null
+      ],
+      "waterUnavailable": [
+        "confirmed",
+        null,
+        null
+      ],
+      "mortalityOk": [
+        "confirmed",
+        null,
+        null
+      ],
+      "mortalityNoCause": [
+        "rejected",
+        "cause_required",
+        null
+      ],
+      "mortalityTooMany": [
+        "rejected",
+        "exceeds_headcount",
+        null
+      ],
+      "weighingOk": [
+        "confirmed",
+        null,
+        null
+      ],
+      "weighingZero": [
+        "rejected",
+        "invalid_quantity",
+        null
+      ],
+      "observationOk": [
+        "confirmed",
+        null,
+        null
+      ],
+      "observationEmpty": [
+        "rejected",
+        "note_required",
+        null
+      ],
+      "broilerDeaths": [
+        "confirmed",
+        null,
+        null
+      ],
+      "broilerExit": [
+        "confirmed",
+        null,
+        null
+      ],
+      "layerSkipToExit": [
+        "rejected",
+        "transition_not_allowed",
+        null
+      ],
+      "layerToProduction": [
+        "confirmed",
+        null,
+        null
+      ]
+    },
+    "eggsAdded": 90,
+    "counts": {
+      "layer": 1406,
+      "broiler": 718
+    },
+    "weight": 1750,
+    "alerts": [
+      "low_stock|Aliment finition chair|-215 kg|600 kg|critical",
+      "low_stock|Vaccin Gumboro|-3472 dose|2500 dose|critical",
+      "low_stock|Vaccin Newcastle|-5653 dose|2000 dose|critical",
+      "low_stock|Vaccin variole aviaire|-944 dose|500 dose|critical",
+      "mortality|CHR-2026-012|1.39 %|0.5 %|critical",
+      "mortality|PON-2026-011|1.51 %|0.5 %|critical",
+      "vaccine_due|CHR-2026-012|Rappel Gumboro|2026-12-16|critical",
+      "vaccine_due|CHR-2026-015|Newcastle + Bronchite (HB1)|2026-12-16|critical"
+    ]
+  }
+}

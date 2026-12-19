@@ -62,7 +62,7 @@ describe("agency resolution (X-Agency-Id)", () => {
 
   it("falls back to the headquarters and stamps created records with it", () => {
     const hq = headquartersOf(db, owner.organizationId!)!.id;
-    const line = run(owner, { type: "space.save", payload: { spaceType: "line", name: "Ligne A", vocation: "broiler", description: "" } });
+    const line = run(owner, { type: "space.save", payload: { spaceType: "line", name: "Ligne A", profileId: db.profiles.find((x) => x.organizationId === owner.organizationId && x.key === "poultry_broiler")!.id, description: "" } });
     const pen = run(owner, { type: "space.save", payload: { spaceType: "pen", parentSpaceId: line.entityId!, name: "Enclos A", description: "", pen: { type: "closed", capacity: 100, unit: "birds", equipment: [], state: "active" } } });
     expect(db.spaces.find((l) => l.id === line.entityId)!.agencyId).toBe(hq);
     expect(db.spaces.find((p) => p.id === pen.entityId)!.agencyId).toBe(hq);

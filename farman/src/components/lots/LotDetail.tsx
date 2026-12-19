@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Activity, ClipboardPen, HeartPulse, Lightbulb, Scale, Skull, Store, Tag, Users } from "lucide-react";
+import { Activity, ClipboardPen, Gauge, HeartPulse, Lightbulb, Scale, Skull, Store, Tag, Users } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { Field, Input, Select } from "@/components/ui/Field";
@@ -19,7 +19,8 @@ import { common } from "@/lib/i18n/messages/common";
 import { useScopedData } from "@/lib/services/scope";
 import { useCommand } from "@/lib/services/useCommand";
 import { allowedTransitions, categoryForAge, proposedTransition, weightOutOfRange, ageInDays } from "@/lib/domain/rules";
-import { latestWeightG, layingRate, meanWeightG, mortalityRate } from "@/lib/domain/metrics";
+import { indicator, indicatorsFor, latestWeightG, layingRate, meanWeightG, mortalityRate } from "@/lib/domain/metrics";
+import { measureOf, profileById, textIn } from "@/lib/domain/profiles";
 import { addDays, formatAge, formatDate, formatNumber, formatTime, todayISO } from "@/lib/format";
 import type { BatchState, JournalEntry, JournalType } from "@/lib/domain/types";
 import { findPen, parentGroupOf, pathOf } from "@/lib/domain/spaces";
@@ -35,7 +36,7 @@ export function LotDetail({ batchId, base }: { batchId: string; base: "/propriet
   const c = useT(common).m;
   const { run, busy } = useCommand();
   const [tab, setTab] = useState<Tab>("summary");
-  const [jType, setJType] = useState<JournalType | "all">("all");
+  const [jType, setJType] = useState<string>("all");
   const [modal, setModal] = useState<"state" | "class" | "cost" | null>(null);
   const [toState, setToState] = useState<BatchState | "">("");
   const [toCat, setToCat] = useState("");
@@ -57,13 +58,14 @@ export function LotDetail({ batchId, base }: { batchId: string; base: "/propriet
       const lots = Object.fromEntries(db.stockLots.map((x) => [x.id, x]));
       return {
         b: { ...b },
+        profile: profileById(db, b.profileId),
         pen,
         line,
         path,
         organization,
         breed: db.breeds.find((x) => x.id === b.breedId)?.name ?? "—",
         category: db.categories.find((x) => x.id === b.categoryId),
-        categories: db.categories.filter((x) => x.organizationId === s.organizationId && x.vocation === b.vocation && !x.archived),
+        categories: db.categories.filter((x) => x.organizationId === s.organizationId && x.profileId === b.profileId && !x.archived),
         journal,
         dues: db.healthDues.filter((d) => d.batchId === b.id).sort((a, z) => a.dueDate.localeCompare(z.dueDate)),
         acts: db.healthActs.filter((a) => a.batchId === b.id).sort((a, z) => z.activityDate.localeCompare(a.activityDate)),
@@ -102,13 +104,36 @@ export function LotDetail({ batchId, base }: { batchId: string; base: "/propriet
       .filter((j) => j.type === "weighing")
       .map((j) => ({ date: j.activityDate, mean: meanWeightG(j), min: data.category?.minWeightG ?? null, max: data.category?.maxWeightG ?? null }))
       .reverse();
-    return { age, lr, lastEggs, w, laySeries, weights, mort: mortalityRate(b, journal), proposal: proposedTransition(b, age), suggestedCat: categoryForAge(data.categories, b.vocation, age) };
+    const profile = data.profile;
+    return {
+      age,
+      lr,
+      lastEggs,
+      w,
+      laySeries,
+      weights,
+      mort: mortalityRate(b, journal),
+      proposal: profile ? proposedTransition(b, profile, age) : null,
+      suggestedCat: categoryForAge(data.categories, b.profileId, age),
+      // 4a.4 : les autres indicateurs suivis par le profil (ration, indice de consommation, GMQ…).
+      extra: profile
+        ? indicatorsFor(profile)
+            .filter((i) => !["mortality", "laying_rate", "mean_weight"].includes(i.code))
+            .map((i) => ({ i, value: indicator(i.code, { batch: b, journal, profile, date: journal.find((j) => j.type === "feed")?.activityDate ?? today }) }))
+        : [],
+    };
   }, [data, today]);
 
   if (data === null) return <DeniedState homeHref={base === "/proprietaire" ? "/proprietaire/lots" : "/agence"} />;
   if (data === undefined || !derived) return <PageSkeleton />;
   const { b, pen, line, path, organization } = data;
-  const transitions = allowedTransitions(b.vocation, b.state);
+  const profile = data.profile;
+  const transitions = profile ? allowedTransitions(profile, b.state) : [];
+  const lays = !!profile?.indicators.includes("laying_rate");
+  const entryLabel = (j: JournalEntry) => {
+    const x = measureOf(profile, j);
+    return x ? textIn(x.label, lang) : c.journalType[j.type];
+  };
 
   const fmtEntry = (j: JournalEntry) => {
     switch (j.type) {
@@ -124,6 +149,10 @@ export function LotDetail({ batchId, base }: { batchId: string; base: "/propriet
         return `${formatNumber(meanWeightG(j) ?? 0, lang)} g · ${f(m.journal.sample, { n: j.sampleSize ?? 0 })}`;
       case "observation":
         return j.note ?? "";
+      case "measure": {
+        const x = measureOf(profile, j);
+        return `${formatNumber(j.value ?? 0, lang, 1)} ${x?.unit ?? ""}`.trim();
+      }
     }
   };
   const jIcons: Record<JournalType, React.ReactNode> = {
@@ -133,6 +162,7 @@ export function LotDetail({ batchId, base }: { batchId: string; base: "/propriet
     mortality: <Skull className="size-4" />,
     weighing: <Scale className="size-4" />,
     observation: <ClipboardPen className="size-4" />,
+    measure: <Gauge className="size-4" />,
   };
 
   const explain = (formula: string, source: string) => ({ formula, source, freshness: data.journal[0] ? `${formatDate(data.journal[0].activityDate)} · ${formatTime(data.journal[0].recordedAt)}` : "—" });
@@ -171,7 +201,7 @@ export function LotDetail({ batchId, base }: { batchId: string; base: "/propriet
           </div>
         }
         title={b.name}
-        description={`${c.vocation[b.vocation]} · ${data.breed} · ${f(m.hatch, { date: formatDate(b.hatchDate) })}${b.hatchEstimated ? ` (${m.estimated})` : ""}`}
+        description={`${profile ? textIn(profile.name, lang) : "—"} · ${data.breed} · ${f(m.hatch, { date: formatDate(b.hatchDate) })}${b.hatchEstimated ? ` (${m.estimated})` : ""}`}
         actions={
           <>
             {b.state !== "closed" && (
@@ -222,7 +252,7 @@ export function LotDetail({ batchId, base }: { batchId: string; base: "/propriet
             <ExplainedMetric label={m.headcount} icon={<Users className="size-4" />} tone="navy" value={formatNumber(b.currentCount, lang)} detail={f(m.initial, { n: formatNumber(b.initialCount, lang) })} explanation={explain("initial − mortalité − pertes − sorties", "Journal, pertes, ventes")} />
             <ExplainedMetric label={m.age} icon={<Activity className="size-4" />} tone="sage" value={formatAge(derived.age, lang)} detail={`${derived.age} ${c.units.days} · ${data.category?.name ?? "—"}`} explanation={explain("date du jour − date d’éclosion", "Fiche du lot")} />
             <ExplainedMetric label={m.mortality} icon={<Skull className="size-4" />} tone="error" value={derived.mort === null ? null : formatNumber(derived.mort, lang, 2)} unit="%" explanation={explain("morts du journal / effectif initial × 100", "Déclarations de mortalité")} />
-            {b.vocation === "layer_eggs" ? (
+            {lays ? (
               <ExplainedMetric label={m.laying} icon={<Tag className="size-4" />} tone="terracotta" value={derived.lr === null ? null : formatNumber(derived.lr, lang, 1)} unit="%" detail={derived.lastEggs ? formatDate(derived.lastEggs.activityDate) : undefined} explanation={explain("œufs collectés / poules présentes × 100", "Collecte du dernier jour saisi")} />
             ) : (
               <ExplainedMetric
@@ -236,8 +266,23 @@ export function LotDetail({ batchId, base }: { batchId: string; base: "/propriet
               />
             )}
           </div>
+          {derived.extra.length > 0 && (
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+              {derived.extra.map(({ i, value }) => (
+                <ExplainedMetric
+                  key={i.code}
+                  label={textIn(i.label, lang)}
+                  icon={<Gauge className="size-4" />}
+                  tone="navy"
+                  value={value === null ? null : formatNumber(value, lang, i.digits)}
+                  unit={i.unit}
+                  explanation={explain(textIn(i.formula, lang), textIn(i.source, lang))}
+                />
+              ))}
+            </div>
+          )}
           <div className="grid gap-6 lg:grid-cols-2">
-            {b.vocation === "layer_eggs" && (
+            {lays && (
               <Card>
                 <CardHeader title={m.charts.laying} />
                 <div className="p-4">
@@ -245,7 +290,7 @@ export function LotDetail({ batchId, base }: { batchId: string; base: "/propriet
                 </div>
               </Card>
             )}
-            <Card className={b.vocation === "layer_eggs" ? "" : "lg:col-span-2"}>
+            <Card className={lays ? "" : "lg:col-span-2"}>
               <CardHeader title={m.charts.weight} />
               <div className="p-4">
                 {derived.weights.length === 0 ? (
@@ -285,11 +330,11 @@ export function LotDetail({ batchId, base }: { batchId: string; base: "/propriet
       {tab === "journal" && (
         <Card>
           <div className="border-b border-outline-variant p-4">
-            <Select value={jType} onChange={(e) => setJType(e.target.value as JournalType | "all")} className="max-w-xs" aria-label={m.journal.type}>
+            <Select value={jType} onChange={(e) => setJType(e.target.value)} className="max-w-xs" aria-label={m.journal.type}>
               <option value="all">{m.journal.all}</option>
-              {(["feed", "water", "eggs", "mortality", "weighing", "observation"] as JournalType[]).map((t) => (
-                <option key={t} value={t}>
-                  {c.journalType[t]}
+              {(profile?.measures ?? []).map((x) => (
+                <option key={x.code} value={x.code}>
+                  {textIn(x.label, lang)}
                 </option>
               ))}
             </Select>
@@ -301,14 +346,14 @@ export function LotDetail({ batchId, base }: { batchId: string; base: "/propriet
           ) : (
             <ul className="divide-y divide-outline-variant">
               {data.journal
-                .filter((j) => jType === "all" || j.type === jType)
+                .filter((j) => jType === "all" || (j.type === "measure" ? j.measureCode : j.type) === jType)
                 .slice(0, 80)
                 .map((j) => (
                   <li key={j.id} className="flex items-start gap-3 px-5 py-3">
                     <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded bg-surface-high text-on-surface-variant">{jIcons[j.type]}</span>
                     <div className="min-w-0 flex-1">
                       <p className="text-body-md">
-                        <span className="font-semibold">{c.journalType[j.type]}</span> · {fmtEntry(j)}
+                        <span className="font-semibold">{entryLabel(j)}</span> · {fmtEntry(j)}
                       </p>
                       <p className="font-mono text-body-sm text-on-surface-variant">
                         {formatDate(j.activityDate)} · {data.users[j.author] ?? "—"} · {m.journal.recorded} {formatDate(j.recordedAt.slice(0, 10))} {formatTime(j.recordedAt)}

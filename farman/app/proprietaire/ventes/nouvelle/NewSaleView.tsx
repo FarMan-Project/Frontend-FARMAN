@@ -18,8 +18,16 @@ import { useCommand } from "@/lib/services/useCommand";
 import { useOnline } from "@/lib/sync/network";
 import { formatMoney, formatNumber, todayISO } from "@/lib/format";
 import type { OutputProduct } from "@/lib/domain/types";
+import type { ProfileKey } from "@/lib/domain/profiles";
 
-const BATCH_PRODUCT: Record<string, OutputProduct> = { broiler: "broilers", layer_eggs: "culled_hens", layer_chicks: "culled_hens", broiler_chicks: "broilers" };
+/** Produit d'une vente directe d'animaux d'un lot, selon son profil d'élevage. */
+const BATCH_PRODUCT: Record<ProfileKey, OutputProduct> = {
+  poultry_broiler: "broilers",
+  poultry_layer: "culled_hens",
+  poultry_layer_breeder: "culled_hens",
+  poultry_broiler_breeder: "broilers",
+  pig_farrow_finish: "fattening_pigs",
+};
 
 export function NewSaleView() {
   const { m, f, lang } = useT(owner);
@@ -39,6 +47,7 @@ export function NewSaleView() {
     customers: db.customers.filter((x) => x.organizationId === sc.organizationId),
     output: db.outputStock.filter((o) => o.organizationId === sc.organizationId),
     batches: db.batches.filter((b) => b.organizationId === sc.organizationId && b.state !== "closed" && b.state !== "planned" && b.currentCount > 0),
+    profiles: db.profiles.filter((x) => x.organizationId === sc.organizationId),
   }));
   const available = useMemo(() => {
     if (!data) return 0;
@@ -50,7 +59,11 @@ export function NewSaleView() {
   const price = Number(v.unitPrice.replace(",", "."));
   const total = qty > 0 && price > 0 ? qty * price : 0;
   const batch = data.batches.find((b) => b.id === v.batchId);
-  const product: OutputProduct = source === "batch" && batch ? BATCH_PRODUCT[batch.vocation] : v.product;
+  const batchProfile = batch && data.profiles.find((x) => x.id === batch.profileId);
+  const product: OutputProduct = source === "batch" && batchProfile ? BATCH_PRODUCT[batchProfile.key] : v.product;
+  // Produits proposés : ceux des profils activés, et tout produit encore en stock.
+  const offered = new Set(data.profiles.filter((x) => x.enabled).flatMap((x) => x.outputs));
+  const outputs = data.output.filter((o) => offered.has(o.product) || o.available > 0);
   const customer = data.customers.find((x) => x.id === v.customerId);
 
   const check = () => {
@@ -109,7 +122,7 @@ export function NewSaleView() {
           {source === "output_stock" ? (
             <Field label={s.product} hint={f(s.available, { n: formatNumber(available, lang) })}>
               <Select value={v.product} onChange={(e) => setV({ ...v, product: e.target.value as OutputProduct })}>
-                {data.output.map((o) => (
+                {outputs.map((o) => (
                   <option key={o.product} value={o.product}>
                     {c.product[o.product]} · {formatNumber(o.available, lang)}
                   </option>

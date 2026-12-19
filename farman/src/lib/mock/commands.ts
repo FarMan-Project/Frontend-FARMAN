@@ -7,10 +7,10 @@ import type {
   PenState,
   PenType,
   Role,
-  Vocation,
   BatchState,
   OrganizationSettings,
 } from "@/lib/domain/types";
+import type { HealthStep, ProfileMeasure, ProfileVocabulary, Text } from "@/lib/domain/profiles";
 
 // Every command the simulated server accepts. Field facts can be queued offline.
 export type Command =
@@ -22,7 +22,8 @@ export type Command =
       payload: {
         batchId: string;
         chickReceiptId?: string;
-        vocation: Vocation;
+        /** Profil d'élevage du lot (4a.5). */
+        profileId: string;
         breedId: string;
         hatchDate: string;
         hatchEstimated: boolean;
@@ -37,8 +38,9 @@ export type Command =
   | { type: "batch.completeCost"; payload: { batchId: string; cost: number } }
   // Espaces physiques (Kernel CreatePhysicalSpaceRequest) : un regroupement ou un enclos, dans l'arbre d'une agence.
   | { type: "space.save"; payload: SpacePayload }
-  | { type: "category.save"; payload: { id?: string; name: string; vocation: Vocation; minAgeDays: number; maxAgeDays: number; minWeightG?: number; maxWeightG?: number; archived?: boolean } }
-  | { type: "breed.save"; payload: { id?: string; name: string; vocation: Vocation; archived?: boolean } }
+  | { type: "category.save"; payload: { id?: string; name: string; profileId: string; minAgeDays: number; maxAgeDays: number; minWeightG?: number; maxWeightG?: number; archived?: boolean } }
+  | { type: "breed.save"; payload: { id?: string; name: string; profileId: string; archived?: boolean } }
+  | { type: "breedingProfile.save"; payload: ProfilePayload }
   | { type: "unit.save"; payload: { code: string; label: string; dimension: "mass" | "volume" | "count"; toBase: number } }
   | { type: "cause.save"; payload: { id?: string; label: string; appliesTo: LossType[]; archived?: boolean } }
   | { type: "organization.settings"; payload: { name: string; language: Lang; settings: OrganizationSettings } }
@@ -73,7 +75,7 @@ export type Command =
         activityDate: string;
       };
     }
-  | { type: "chickReceipt.create"; payload: { supplierId: string; vocation: Vocation; breedId: string; quantity: number; unitCost: number; activityDate: string } }
+  | { type: "chickReceipt.create"; payload: { supplierId: string; profileId: string; breedId: string; quantity: number; unitCost: number; activityDate: string } }
   | { type: "customer.save"; payload: { id?: string; name: string; contact: string; city: string } }
   | {
       type: "sale.create";
@@ -110,7 +112,8 @@ export interface SpacePayload {
   spaceType: "building" | "line" | "pen";
   name: string;
   description: string;
-  vocation?: Vocation;
+  /** Profil d'élevage porté par une ligne ou un enclos, hérité par les espaces contenus. */
+  profileId?: string;
   active?: boolean;
   /** Enclos seulement. */
   pen?: { type: PenType; capacity: number; unit: "birds" | "eggs"; equipment: string[]; state: PenState; version?: number; reason?: string };
@@ -162,6 +165,23 @@ export interface JournalPayload {
   sampleWeightKg?: number;
   method?: string;
   note?: string;
+  /** Mesure libre du profil (type `measure`). */
+  measureCode?: string;
+  value?: number;
+}
+
+/** Ce que le business owner change dans un profil d'élevage ; chaque enregistrement crée une version. */
+export interface ProfilePayload {
+  profileId: string;
+  /** Version lue avant modification (verrou optimiste). */
+  version: number;
+  enabled?: boolean;
+  name?: Text;
+  measures?: ProfileMeasure[];
+  vocabulary?: ProfileVocabulary;
+  healthPlan?: HealthStep[];
+  /** Résumé lisible de la modification, gardé dans l'historique. */
+  summary: string;
 }
 
 /** D-168 offline matrix. */

@@ -17,8 +17,8 @@ import { useCommand } from "@/lib/services/useCommand";
 import { penOccupancy } from "@/lib/domain/rules";
 import { uid } from "@/lib/mock/util";
 import { formatDate, formatNumber, todayISO } from "@/lib/format";
-import { VOCATIONS, type Vocation } from "@/lib/domain/types";
-import { findPen } from "@/lib/domain/spaces";
+import { findPen, profileIdOf } from "@/lib/domain/spaces";
+import { textIn } from "@/lib/domain/profiles";
 
 export default function InstallPage() {
   const { m, f, lang } = useT(sup);
@@ -28,7 +28,7 @@ export default function InstallPage() {
   const toast = useToast();
   const { run, busy } = useCommand();
   const [receiptId, setReceiptId] = useState<string | "none" | "">("");
-  const [vocation, setVocation] = useState<Vocation>("broiler");
+  const [chosenProfile, setChosenProfile] = useState("");
   const [breedId, setBreedId] = useState("");
   const [hatch, setHatch] = useState(todayISO());
   const [estimated, setEstimated] = useState(false);
@@ -39,15 +39,23 @@ export default function InstallPage() {
   const data = useScopedData((db, s) => ({
     receipts: db.chickReceipts.filter((x) => x.organizationId === s.organizationId && !x.installedBatchId).map((x) => ({ x, breed: db.breeds.find((b) => b.id === x.breedId)?.name ?? "" })),
     breeds: db.breeds.filter((b) => b.organizationId === s.organizationId && !b.archived),
+    profiles: db.profiles.filter((x) => x.organizationId === s.organizationId && x.enabled),
     pens: s.penIds
       .map((id) => findPen(db, id)!)
       .filter((p) => p && p.state === "active")
-      .map((p) => ({ p, free: Math.max(0, p.capacity - penOccupancy(p, db.batches)) })),
+      .map((p) => ({ p, profileId: profileIdOf(db, p), free: Math.max(0, p.capacity - penOccupancy(p, db.batches)) })),
   }));
   if (!data) return <PageSkeleton />;
   const receipt = data.receipts.find((r) => r.x.id === receiptId)?.x;
-  const voc = receipt?.vocation ?? vocation;
-  const pen = data.pens.find((x) => x.p.id === penId);
+  const profileId = receipt?.profileId ?? (chosenProfile || data.profiles[0]?.id || "");
+  const profile = data.profiles.find((x) => x.id === profileId);
+  const profileName = (id: string) => {
+    const x = data.profiles.find((p) => p.id === id);
+    return x ? textIn(x.name, lang) : "—";
+  };
+  // Seuls les enclos rattachés au profil du lot l'accueillent.
+  const pens = data.pens.filter((x) => !x.profileId || x.profileId === profileId);
+  const pen = pens.find((x) => x.p.id === penId);
   const over = pen && count ? count > pen.free : false;
 
   const submit = async () => {
@@ -58,7 +66,7 @@ export default function InstallPage() {
     if (over && waiver.trim().length < 3) return toast({ kind: "error", title: c.errors.capacity_exceeded });
     const bid = uid("bat");
     const r = await run(
-      { type: "batch.install", payload: { batchId: bid, chickReceiptId: receipt?.id, vocation: voc, breedId: receipt?.breedId ?? breedId, hatchDate: hatch, hatchEstimated: estimated, count, penId: pen.p.id, name, waiverReason: over ? waiver : undefined } },
+      { type: "batch.install", payload: { batchId: bid, chickReceiptId: receipt?.id, profileId, breedId: receipt?.breedId ?? breedId, hatchDate: hatch, hatchEstimated: estimated, count, penId: pen.p.id, name, waiverReason: over ? waiver : undefined } },
       { success: t.saved, queued: t.savedPending },
     );
     if (r.ok) router.push(r.queued ? "/agence/synchronisation" : `/agence/lots/${bid}`);
@@ -89,7 +97,7 @@ export default function InstallPage() {
                 {formatNumber(x.quantity, lang)} · {breed}
               </span>
               <span className="block text-body-sm text-on-surface-variant">
-                {c.vocation[x.vocation]} · {formatDate(x.activityDate)}
+                {profileName(x.profileId)} · {formatDate(x.activityDate)}
               </span>
             </span>
           </button>
@@ -106,11 +114,11 @@ export default function InstallPage() {
 
       {receiptId === "none" && (
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label={t.vocation}>
-            <Select value={vocation} onChange={(e) => (setVocation(e.target.value as Vocation), setBreedId(""))}>
-              {VOCATIONS.map((v) => (
-                <option key={v} value={v}>
-                  {c.vocation[v]}
+          <Field label={t.profile}>
+            <Select value={profileId} onChange={(e) => (setChosenProfile(e.target.value), setBreedId(""), setPenId(""))}>
+              {data.profiles.map((x) => (
+                <option key={x.id} value={x.id}>
+                  {textIn(x.name, lang)}
                 </option>
               ))}
             </Select>
@@ -119,7 +127,7 @@ export default function InstallPage() {
             <Select value={breedId} onChange={(e) => setBreedId(e.target.value)}>
               <option value="">—</option>
               {data.breeds
-                .filter((b) => b.vocation === vocation)
+                .filter((b) => b.profileId === profileId)
                 .map((b) => (
                   <option key={b.id} value={b.id}>
                     {b.name}
@@ -142,13 +150,13 @@ export default function InstallPage() {
           </div>
           <div>
             <p className="mb-1.5 text-label-md font-semibold">{t.received}</p>
-            <NumberStepper label={t.received} value={count} onChange={setCount} step={10} max={receipt?.quantity} unit={c.units.birds} />
+            <NumberStepper label={t.received} value={count} onChange={setCount} step={10} max={receipt?.quantity} unit={profile ? textIn(profile.countingUnit, lang) : c.units.birds} />
             {receipt && <p className="mt-1 text-body-sm text-on-surface-variant">{f(t.max, { n: formatNumber(receipt.quantity, lang) })}</p>}
           </div>
           <fieldset>
             <legend className="mb-2 text-label-md font-semibold">{t.pen}</legend>
             <div className="grid gap-2 sm:grid-cols-2">
-              {data.pens.map(({ p, free }) => {
+              {pens.map(({ p, free }) => {
                 const tooSmall = !!count && count > free;
                 return (
                   <button

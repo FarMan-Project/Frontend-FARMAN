@@ -26,6 +26,7 @@ import {
   ShieldCheck,
   Skull,
   SlidersHorizontal,
+  PawPrint,
   Store,
   TriangleAlert,
   UserRound,
@@ -237,6 +238,7 @@ export function OwnerShell({ children }: { children: ReactNode }) {
       items: [
         { href: "/proprietaire/agences", label: m.nav.agencies, icon: <Building2 /> },
         { href: "/proprietaire/espaces", label: m.nav.spaces, icon: <LayoutGrid /> },
+        { href: "/proprietaire/profils", label: m.nav.profiles, icon: <PawPrint /> },
         { href: "/proprietaire/referentiels", label: m.nav.referentials, icon: <SlidersHorizontal /> },
         { href: "/proprietaire/equipe", label: m.nav.team, icon: <Users /> },
         { href: "/proprietaire/personnel", label: m.nav.staff, icon: <Contact /> },

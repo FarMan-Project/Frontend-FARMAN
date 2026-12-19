@@ -175,12 +175,12 @@ describe("D12 · arbre des espaces", () => {
     payload: { parentSpaceId, spaceType: "pen", name, description: "", pen: { type: "closed", capacity: 100, unit: "birds", equipment: [], state: "active" }, ...extra },
   });
 
-  it("lets a manager build a building › line › pen tree in their agency, the pen inheriting the vocation", () => {
+  it("lets a manager build a building › line › pen tree in their agency, the pen inheriting the breeding profile", () => {
     const building = run(supB, { type: "space.save", payload: { spaceType: "building", name: "Hangar 2", description: "" } });
     expect(building.status).toBe("confirmed");
-    // Sans vocation dans l'ascendance, l'enclos est refusé.
-    expect(run(supB, penOf(building.entityId, "Orphelin")).message).toBe("vocation_required");
-    const line = run(supB, { type: "space.save", payload: { parentSpaceId: building.entityId, spaceType: "line", name: "Ligne 2", description: "", vocation: "broiler" } });
+    // Sans profil d'élevage dans l'ascendance, l'enclos est refusé.
+    expect(run(supB, penOf(building.entityId, "Orphelin")).message).toBe("profile_required");
+    const line = run(supB, { type: "space.save", payload: { parentSpaceId: building.entityId, spaceType: "line", name: "Ligne 2", description: "", profileId: db.profiles.find((x) => x.organizationId === supB.organizationId && x.key === "poultry_broiler")!.id } });
     const pen = run(supB, penOf(line.entityId, "Enclos 3"));
     expect(pen.status).toBe("confirmed");
     const p = db.spaces.find((x) => x.id === pen.entityId)!;
@@ -194,14 +194,14 @@ describe("D12 · arbre des espaces", () => {
     expect(run(supB, { type: "space.save", payload: { id: hangar.id, parentSpaceId: line.id, spaceType: "building", name: hangar.name, description: "" } }).message).toBe("space_cycle");
     const pen = db.spaces.find((x) => x.agencyId === soa && x.spaceType === "pen")!;
     expect(run(supB, penOf(pen.id, "Dans un enclos")).message).toBe("parent_not_group");
-    expect(run(owner, penOf(undefined, "Au dépôt", { agencyId: depot, vocation: "broiler" })).message).toBe("depot_no_pens");
+    expect(run(owner, penOf(undefined, "Au dépôt", { agencyId: depot, profileId: db.profiles.find((x) => x.organizationId === owner.organizationId && x.key === "poultry_broiler")!.id })).message).toBe("depot_no_pens");
     expect(run(owner, { type: "space.save", payload: { id: line.id, spaceType: "pen", name: "x", description: "" } }).message).toBe("space_type_locked");
   });
 
   it("refuses to archive a space that houses an active batch", () => {
     const b = batchIn(soa);
     const line = db.spaces.find((x) => x.id === db.spaces.find((p) => p.id === b.penId)!.parentSpaceId)!;
-    expect(run(supB, { type: "space.save", payload: { id: line.id, parentSpaceId: line.parentSpaceId, spaceType: "line", name: line.name, description: "", vocation: "broiler", active: false } }).message).toBe("space_has_active_batch");
+    expect(run(supB, { type: "space.save", payload: { id: line.id, parentSpaceId: line.parentSpaceId, spaceType: "line", name: line.name, description: "", profileId: line.profileId, active: false } }).message).toBe("space_has_active_batch");
   });
 });
 

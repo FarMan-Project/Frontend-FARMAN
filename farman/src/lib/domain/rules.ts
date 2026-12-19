@@ -1,5 +1,6 @@
-import type { Batch, BatchState, Category, DB, Pen, Unit, Vocation } from "./types";
-import { isPen, vocationOf } from "./spaces";
+import type { Batch, BatchState, Category, DB, Pen, Unit } from "./types";
+import type { ProfileDefinition } from "./profiles";
+import { isPen, profileIdOf } from "./spaces";
 
 /** Weighted average cost (PR-05): CMP' = (Q×CMP + q×c) / (Q+q). */
 export function nextCmp(qty: number, cmp: number, inQty: number, inCost: number): number {
@@ -41,30 +42,30 @@ export function penOccupancy(pen: Pen, batches: Batch[]): number {
     .reduce((s, b) => s + b.currentCount, 0);
 }
 
-/** Allowed lifecycle transitions by vocation (SU-06). Broilers skip in_production. */
-const TRANSITIONS: Record<"producing" | "broiler", Partial<Record<BatchState, BatchState[]>>> = {
-  producing: { planned: ["installed"], installed: ["in_production"], in_production: ["exiting"], exiting: [] },
-  broiler: { planned: ["installed"], installed: ["exiting"], exiting: [] },
-};
-
-export function allowedTransitions(vocation: Vocation, state: BatchState): BatchState[] {
-  const table = vocation === "broiler" ? TRANSITIONS.broiler : TRANSITIONS.producing;
+/**
+ * Transitions permises (SU-06), lues dans le cycle de vie du profil : un profil sans production
+ * (chair, engraissement) passe directement d'« installé » à « en sortie ».
+ */
+export function allowedTransitions(profile: Pick<ProfileDefinition, "lifecycle">, state: BatchState): BatchState[] {
+  const table: Partial<Record<BatchState, BatchState[]>> = profile.lifecycle.production
+    ? { planned: ["installed"], installed: ["in_production"], in_production: ["exiting"], exiting: [] }
+    : { planned: ["installed"], installed: ["exiting"], exiting: [] };
   return table[state] ?? [];
 }
 
-/** System proposal (never imposed): e.g. laying age reached. */
-export function proposedTransition(batch: Batch, ageDays: number): BatchState | null {
-  if (batch.vocation === "layer_eggs" && batch.state === "installed" && ageDays >= 126) return "in_production";
-  if (batch.vocation === "broiler" && batch.state === "installed" && ageDays >= 42) return "exiting";
-  if ((batch.vocation === "layer_chicks" || batch.vocation === "broiler_chicks") && batch.state === "installed" && ageDays >= 168)
-    return "in_production";
+/** Proposition du système (jamais imposée), aux âges du profil : entrée en ponte, sortie des chairs. */
+export function proposedTransition(batch: Pick<Batch, "state">, profile: Pick<ProfileDefinition, "lifecycle">, ageDays: number): BatchState | null {
+  const { production, proposeProductionAt, proposeExitAt } = profile.lifecycle;
+  if (production && batch.state === "installed" && proposeProductionAt !== undefined && ageDays >= proposeProductionAt) return "in_production";
+  const beforeExit: BatchState = production ? "in_production" : "installed";
+  if (batch.state === beforeExit && proposeExitAt !== undefined && ageDays >= proposeExitAt) return "exiting";
   return null;
 }
 
 /** Category by age (FM-034: age decides, weight is a control). */
-export function categoryForAge(categories: Category[], vocation: Vocation, ageDays: number): Category | undefined {
+export function categoryForAge(categories: Category[], profileId: string, ageDays: number): Category | undefined {
   return categories
-    .filter((c) => !c.archived && c.vocation === vocation)
+    .filter((c) => !c.archived && c.profileId === profileId)
     .find((c) => ageDays >= c.minAgeDays && ageDays <= c.maxAgeDays);
 }
 
@@ -75,16 +76,9 @@ export function weightOutOfRange(category: Category | undefined, meanWeightG: nu
   return false;
 }
 
-const VOCATION_PREFIX: Record<Vocation, string> = {
-  layer_eggs: "PON",
-  broiler: "CHR",
-  layer_chicks: "PSP",
-  broiler_chicks: "PSC",
-};
-
-/** Readable batch code: vocation-year-sequence, independent of pen (FM-046). */
-export function batchCode(vocation: Vocation, year: number, seq: number): string {
-  return `${VOCATION_PREFIX[vocation]}-${year}-${String(seq).padStart(3, "0")}`;
+/** Code lisible du lot : préfixe du profil, année, numéro ; indépendant de l'enclos (FM-046). */
+export function batchCode(prefix: string, year: number, seq: number): string {
+  return `${prefix}-${year}-${String(seq).padStart(3, "0")}`;
 }
 
 /** Unit conversion only within the same dimension (PR-01). */
@@ -105,17 +99,18 @@ export function eggsBalanced(total: number, standard: number, broken: number, do
 }
 
 /**
- * Consistency check (PR-01 step 6): at least one line, one pen with a vocation, and a category per vocation in use.
- * Lines and pens are spaces of the tree (3.4); a pen takes the vocation of its nearest ancestor.
+ * Contrôle de cohérence (PR-01 étape 6) : au moins une ligne, un enclos rattaché à un profil,
+ * et une catégorie par profil utilisé. Un enclos prend le profil de son plus proche ancêtre.
  */
-export function setupChecklist(db: Pick<DB, "spaces">, organizationId: string, categories: { vocation: Vocation; archived: boolean }[]) {
+export function setupChecklist(db: Pick<DB, "spaces">, organizationId: string, categories: { profileId: string; archived: boolean }[]) {
   const spaces = db.spaces.filter((s) => s.organizationId === organizationId && s.active);
   const pens = spaces.filter(isPen);
-  const vocations = Array.from(new Set(pens.map((p) => vocationOf(db, p)).filter((v): v is Vocation => !!v)));
+  const profiles = Array.from(new Set(pens.map((p) => profileIdOf(db, p)).filter((v): v is string => !!v)));
+  const covered = (id: string) => categories.some((c) => !c.archived && c.profileId === id);
   return {
     hasLine: spaces.some((s) => s.spaceType === "line"),
-    hasPen: vocations.length > 0,
-    categoriesOk: vocations.length > 0 && vocations.every((v) => categories.some((c) => !c.archived && c.vocation === v)),
-    missingCategoryFor: vocations.filter((v) => !categories.some((c) => !c.archived && c.vocation === v)),
+    hasPen: profiles.length > 0,
+    categoriesOk: profiles.length > 0 && profiles.every(covered),
+    missingCategoryFor: profiles.filter((v) => !covered(v)),
   };
 }

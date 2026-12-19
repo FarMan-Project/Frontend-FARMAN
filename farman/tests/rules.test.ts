@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { availableCapacity, batchCode, canHost, convert, eggsBalanced, nextCmp, validateReceiptCost, allowedTransitions } from "@/lib/domain/rules";
+import { templateOf } from "@/lib/domain/profiles";
 
 describe("domain rules", () => {
   it("computes the weighted average cost (PR-05 example)", () => {
@@ -29,11 +30,12 @@ describe("domain rules", () => {
     expect(() => convert(1, kg, u)).toThrow("incompatible_units");
   });
 
-  it("checks egg classes and lifecycle by vocation", () => {
+  it("checks egg classes and lifecycle by breeding profile", () => {
     expect(eggsBalanced(100, 95, 2, 3)).toBe(true);
     expect(eggsBalanced(100, 95, 2, 2)).toBe(false);
-    expect(allowedTransitions("broiler", "installed")).toEqual(["exiting"]);
-    expect(allowedTransitions("layer_eggs", "installed")).toEqual(["in_production"]);
-    expect(batchCode("layer_eggs", 2026, 14)).toBe("PON-2026-014");
+    expect(allowedTransitions(templateOf("poultry_broiler"), "installed")).toEqual(["exiting"]);
+    expect(allowedTransitions(templateOf("poultry_layer"), "installed")).toEqual(["in_production"]);
+    expect(allowedTransitions(templateOf("pig_farrow_finish"), "installed")).toEqual(["exiting"]);
+    expect(batchCode(templateOf("poultry_layer").codePrefix, 2026, 14)).toBe("PON-2026-014");
   });
 });

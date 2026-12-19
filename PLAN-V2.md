@@ -229,16 +229,53 @@ Point d'attention : le code contient environ 800 occurrences de `farm` / `Farm`.
 
 ### 4a. Profils d'élevage
 
-- [ ] **4a.1 Modèle** (`src/lib/domain/profiles.ts`) : un `BreedingProfile` versionné contient l'espèce, le mode de production, l'unité de comptage, le mode de suivi (collectif, individuel, mixte), les stades, les mesures du journal, les événements actifs, les produits de sortie, les indicateurs, le protocole sanitaire, le vocabulaire FR et EN, et le préfixe des codes de lot.
-- [ ] **4a.2 Trois profils livrés** :
+- [x] **4a.1 Modèle** (`src/lib/domain/profiles.ts`) : un `BreedingProfile` versionné contient l'espèce, le mode de production, l'unité de comptage, le mode de suivi (collectif, individuel, mixte), les stades, les mesures du journal, les événements actifs, les produits de sortie, les indicateurs, le protocole sanitaire, le vocabulaire FR et EN, et le préfixe des codes de lot.
+- [x] **4a.2 Trois profils livrés** :
   - volaille de chair et poule pondeuse, qui reprennent exactement le comportement du MVP ;
   - porc naisseur-engraisseur, dont les valeurs sont validées en 0.5.
-- [ ] **4a.3 Journal piloté par le profil** : l'écran du journal et les contrôles de `recordJournal` se construisent à partir des mesures du profil, à la place des six blocs codés en dur (`feed`, `water`, `eggs`, `mortality`, `weighing`, `observation`).
-- [ ] **4a.4 Indicateurs** : [metrics.ts](farman/src/lib/domain/metrics.ts) devient un registre de formules, chacune avec sa formule, sa source, son unité et ses profils. R6 (N/A) s'applique à tous.
-- [ ] **4a.5 Vocation** : `Vocation` est remplacée par `profileId` sur les lots, les espaces, les races et les catégories. Les textes suivent : « enclos » devient le terme d'espace fourni par le profil (reporté de 1.7).
-- [ ] **4a.6 Écran de profil** : le business owner consulte les profils et les adapte (ajouter une mesure, renommer un terme, modifier un protocole). Il ne peut pas supprimer ce que des lots ont déjà utilisé : la modification crée une nouvelle version.
+- [x] **4a.3 Journal piloté par le profil** : l'écran du journal et les contrôles de `recordJournal` se construisent à partir des mesures du profil, à la place des six blocs codés en dur (`feed`, `water`, `eggs`, `mortality`, `weighing`, `observation`).
+- [x] **4a.4 Indicateurs** : [metrics.ts](farman/src/lib/domain/metrics.ts) devient un registre de formules, chacune avec sa formule, sa source, son unité et ses profils. R6 (N/A) s'applique à tous.
+- [x] **4a.5 Vocation** : `Vocation` est remplacée par `profileId` sur les lots, les espaces, les races et les catégories. Les textes suivent : « enclos » devient le terme d'espace fourni par le profil (reporté de 1.7).
+- [x] **4a.6 Écran de profil** : le business owner consulte les profils et les adapte (ajouter une mesure, renommer un terme, modifier un protocole). Il ne peut pas supprimer ce que des lots ont déjà utilisé : la modification crée une nouvelle version.
 
 **Test clé** : un test « de référence » rejoue les données de démo avec les profils volaille et vérifie que le journal, les alertes et les indicateurs donnent **les mêmes résultats** que le MVP.
+
+**Bilan 4a au 19/12/2026** : sous-phase faite. 199 tests passent. Parmi les nouveaux : le test de référence (`tests/mvp-reference.test.ts`) et 13 tests dans `tests/profiles.test.ts`. Le test de référence a figé les résultats du MVP dans `tests/fixtures/mvp-reference.json` avant tout changement : 8 lots (état, effectif, catégorie, mortalité, poids, indice de consommation, ration, ponte, transitions, proposition, saisies par type), les alertes, la liste de contrôle et 17 saisies rejouées. Il passe sans que le fichier ait été régénéré. Lint et build passent. Parcours vérifié dans un navigateur :
+
+- liste des profils et activation du porc ;
+- ajout d'une mesure « Température » (version 2, historique) ;
+- indicateurs avec formule et source ;
+- protocole du porc ;
+- indice de consommation sur un lot de chair ;
+- journal du responsable : œufs et température pour les pondeuses en production, ni l'un ni l'autre pour la chair ; saisie de la température ;
+- écrans sur téléphone.
+
+- Modèle (4a.1) : `src/lib/domain/profiles.ts`. Les modèles livrés (`PROFILE_TEMPLATES`) sont copiés dans chaque organisation, à l'inscription et dans la démo, dans `db.profiles`. Un profil est activé quand le type d'activité de l'organisation le prévoit. Chaque version entre dans `db.profileHistory`. Un lot garde `profileId` et `profileVersion`.
+- Journal (4a.3) : l'écran affiche les mesures actives du profil pour l'état du lot. Une mesure ajoutée (`kind: "number"`) devient une saisie de type `measure`, avec `measureCode` et `value`. Le serveur refuse :
+  - une mesure absente du profil ou désactivée (`measure_not_in_profile`) ;
+  - une mesure hors de ses états (`measure_not_available`, par exemple les œufs hors production) ;
+  - une valeur hors bornes (`value_out_of_range`).
+- Indicateurs (4a.4) : le registre `INDICATORS` réunit la mortalité, le taux de ponte, la ration, le poids moyen, l'indice de consommation (calculé avec le poids d'entrée du profil) et le gain moyen quotidien. Chaque indicateur a sa formule, sa source et son unité. `indicator(code, …)` vaut null hors du profil ou sans données. La fiche du lot affiche les indicateurs suivis en plus de ceux du MVP.
+- Vocation (4a.5) : `Vocation` a disparu. Les espaces, les catégories, les races, les réceptions de poussins et les lots portent `profileId`, et un espace hérite du profil de son plus proche ancêtre (`profileIdOf`). Le code d'un lot vient du préfixe du profil, avec la séquence `<org>:<préfixe>:<année>`. Le vocabulaire du profil apparaît :
+  - « Loge » sur les cartes d'enclos et la page enclos ;
+  - « têtes » dans le journal ;
+  - le nom par défaut d'une bande.
+- Écran (4a.6) : `/proprietaire/profils` et `/proprietaire/profils/[id]`, avec les onglets Général, Mesures, Vocabulaire, Protocole sanitaire, Indicateurs et Historique. La commande `breedingProfile.save` (`PUT /farman-api/breeding-profiles/{profileId}`) refuse :
+  - une version périmée (`version_conflict`) ;
+  - la suppression d'une mesure intégrée ou déjà saisie (`profile_item_in_use`) : on peut la désactiver ;
+  - la désactivation d'un profil qui a des lots en cours (`profile_in_use`) ;
+  - un code en double, une mesure ajoutée sans unité, un acte incomplet.
+
+  Un enregistrement sans changement ne crée pas de version.
+- Données de démo : la Ferme Nord a ses quatre profils volaille activés ; le porc reste désactivé et le business owner peut l'activer. `SCHEMA_VERSION` passe à 7. Les lignes de stock de sortie couvrent les trois produits porcins.
+
+Écarts et choix à connaître :
+
+- **4a.2** Cinq profils au lieu de trois. Le MVP avait quatre vocations avicoles ; garder les reproducteurs ponte et chair était la seule façon de reproduire exactement son comportement. Le profil porc porte des valeurs usuelles de la littérature, signalées « Valeurs à valider » dans l'application et `validated: false` dans le code (D18), en attendant le retour du zootechnicien (0.5).
+- **4a.3** Les œufs se saisissent désormais seulement pour un lot de ponte en production. Le MVP les acceptait pour n'importe quel lot ; aucun résultat de référence ne change. Un enclos rattaché à un profil refuse les lots d'un autre profil (`pen_profile_mismatch`).
+- **4a.6** Le protocole sanitaire ne connaît que des actes à un âge donné ; les délais après un événement (mise bas, sevrage) arrivent en 4c. Nouveauté : l'installation d'un lot crée les échéances encore à venir de son protocole. Dans le MVP, seules les données de démo en avaient. Les stades du profil servent de référence ; les catégories des lots restent dans Référentiels (avec `profileId`), sans synchronisation automatique.
+- **4a.5** Le vocabulaire du profil ne remplace pas encore les titres de navigation (« Lots », « Enclos »). `batch.penId` garde son nom. Les événements du profil (`events`) sont décrits mais ne serviront qu'en 4b (mouvements du lot).
+- Hors plan, à la demande du porteur du projet : la taille des polices de l'application a été augmentée d'un cran dans `src/theme/globals.css` (corps, petits corps et étiquettes). Les en-têtes des sections du journal passent désormais à la ligne sur téléphone.
 
 ### 4b. Parcours du lot
 

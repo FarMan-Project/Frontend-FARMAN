@@ -28,10 +28,11 @@ import { healthHandlers } from "./farman/health";
 import { lossesHandlers } from "./farman/losses";
 import { batchesHandlers } from "./farman/batches";
 import { referentialsHandlers } from "./farman/referentials";
+import { profilesHandlers } from "./farman/profiles";
 import { alertActionsHandlers } from "./farman/alertActions";
 import { contactHandlers } from "./farman/contact";
 
-export { applyMovement, createHeadquarters, defaultSettings, defaultUnits, headquartersOf, managersOfAgency, membershipOf, scopeAgencyIds, scopePenIds, setResponsibility } from "./core";
+export { applyMovement, createHeadquarters, createProfiles, defaultSettings, defaultUnits, headquartersOf, managersOfAgency, membershipOf, scopeAgencyIds, scopePenIds, setResponsibility } from "./core";
 export type { Ctx, Envelope } from "./core";
 
 const handlers: Handlers = {
@@ -53,6 +54,7 @@ const handlers: Handlers = {
   ...lossesHandlers,
   ...batchesHandlers,
   ...referentialsHandlers,
+  ...profilesHandlers,
   ...alertActionsHandlers,
   ...contactHandlers,
 };
