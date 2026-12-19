@@ -18,6 +18,7 @@ import { useOnline } from "@/lib/sync/network";
 import { nextCmp, validateReceiptCost } from "@/lib/domain/rules";
 import { formatDate, formatNumber, todayISO } from "@/lib/format";
 import { textIn } from "@/lib/domain/profiles";
+import { PlanButton, ReceiptShares } from "@/components/lots/ReceiptPlan";
 
 export default function ReceiptPage() {
   const { m, lang } = useT(owner);
@@ -234,17 +235,22 @@ export default function ReceiptPage() {
               ) : (
                 <ul className="divide-y divide-outline-variant">
                   {data.pendingChicks.map((x) => (
-                    <li key={x.id} className="flex items-center gap-3 px-5 py-3.5">
+                    <li key={x.id} className="flex flex-wrap items-center gap-3 px-5 py-3.5">
                       <Egg className="size-5 text-terracotta" />
-                      <span className="flex-1">
+                      <span className="min-w-0 flex-1">
                         <span className="block font-semibold">
                           {formatNumber(x.quantity, lang)} · {data.breeds.find((b) => b.id === x.breedId)?.name}
                         </span>
                         <span className="block text-body-sm text-on-surface-variant">
+                          {x.code ? `${x.code} · ` : ""}
                           {profileName(x.profileId)} · {formatDate(x.activityDate)}
                         </span>
+                        <ReceiptShares receiptId={x.id} />
                       </span>
                       <Amount value={x.unitCost * x.quantity} className="text-body-md" />
+                      <div className="basis-full pl-8">
+                        <PlanButton receiptId={x.id} />
+                      </div>
                     </li>
                   ))}
                 </ul>

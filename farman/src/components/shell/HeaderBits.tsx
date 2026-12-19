@@ -32,9 +32,11 @@ export function RoleBadge() {
 }
 
 /** Nombre d'agences où l'utilisateur peut travailler dans l'organisation courante (sélection en deux temps). */
+/** Agences entre lesquelles l'utilisateur peut choisir ; aucune pour le business owner, qui voit toute l'organisation. */
 function useAgencyCount() {
-  const { session } = useSession();
-  return useDb(() => (session?.organizationId ? accessibleAgencies(session.userId, session.organizationId).length : 0), [session?.userId, session?.organizationId]) ?? 0;
+  const { session, role } = useSession();
+  const n = useDb(() => (session?.organizationId ? accessibleAgencies(session.userId, session.organizationId).length : 0), [session?.userId, session?.organizationId]) ?? 0;
+  return role === "business_owner" ? 0 : n;
 }
 
 /** Organization selector: switching reloads the context and isolates local storage. */

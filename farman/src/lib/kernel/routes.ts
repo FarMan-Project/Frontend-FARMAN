@@ -85,7 +85,7 @@ export const COMMAND_ROUTES = {
   "batch.install": {
     coverage: "farman",
     operations: [{ target: "farman", method: "post", path: "/farman-api/batches" }],
-    note: "La généalogie des lots pourra s'appuyer sur /api/product-core/traceability/lots (phase 4).",
+    note: "Le lot et son lien à la réception suivent /api/product-core/traceability (lots, genealogy) ; l'effectif et le protocole restent à FarMan.",
   },
   "batch.changeState": {
     coverage: "farman",
@@ -98,6 +98,62 @@ export const COMMAND_ROUTES = {
   "batch.completeCost": {
     coverage: "farman",
     operations: [{ target: "farman", method: "put", path: "/farman-api/batches/{batchId}/cost" }],
+  },
+  "receipt.plan": {
+    coverage: "partial",
+    operations: [
+      { target: "kernel", method: "post", path: "/api/product-core/traceability/lots", body: "LotRequest", when: "premier plan : la réception devient un lot (lotNumber = code, receivedAt)" },
+      { target: "farman", method: "put", path: "/farman-api/receipts/{receiptId}/allocation-plan", when: "parts par agence, remplacées tant qu'elles ne sont pas installées" },
+    ],
+    gap: "Le Kernel trace les lots mais ne connaît pas de plan de répartition entre agences.",
+  },
+  "batch.transfer": {
+    coverage: "farman",
+    operations: [{ target: "farman", method: "post", path: "/farman-api/batches/{batchId}/transfer" }],
+  },
+  "batch.split": {
+    coverage: "partial",
+    operations: [
+      { target: "farman", method: "post", path: "/farman-api/batches/{batchId}/split", when: "sous-lots et mouvements d'effectif" },
+      { target: "kernel", method: "post", path: "/api/product-core/traceability/genealogy", body: "GenealogyRequest", when: "un lien par sous-lot (inputLotId = lot d'origine, outputLotId = sous-lot, inputQuantity)" },
+    ],
+    gap: "GenealogyRequest exige un productionOrderId : FarMan en crée un par mouvement.",
+  },
+  "batch.merge": {
+    coverage: "partial",
+    operations: [
+      { target: "farman", method: "post", path: "/farman-api/batches/{targetBatchId}/merge", when: "effectifs versés dans le lot cible, lots fusionnés clôturés" },
+      { target: "kernel", method: "post", path: "/api/product-core/traceability/genealogy", body: "GenealogyRequest", when: "un lien par lot fusionné" },
+    ],
+    gap: "GenealogyRequest exige un productionOrderId : FarMan en crée un par mouvement.",
+  },
+  "batch.exit": {
+    coverage: "farman",
+    operations: [{ target: "farman", method: "post", path: "/farman-api/batches/{batchId}/exits", when: "abattage ou réforme vers le stock de sortie, mort d'animaux identifiés" }],
+  },
+  "batch.close": {
+    coverage: "farman",
+    operations: [{ target: "farman", method: "post", path: "/farman-api/batches/{batchId}/close" }],
+  },
+  "animal.register": {
+    coverage: "farman",
+    operations: [{ target: "farman", method: "post", path: "/farman-api/batches/{batchId}/animals" }],
+  },
+  "batch.farrow": {
+    coverage: "partial",
+    operations: [
+      { target: "farman", method: "post", path: "/farman-api/animals/{animalId}/farrowings", when: "la portée devient un lot de porcelets" },
+      { target: "kernel", method: "post", path: "/api/product-core/traceability/genealogy", body: "GenealogyRequest", when: "lien du lot de la truie vers la portée" },
+    ],
+    gap: "GenealogyRequest exige un productionOrderId : FarMan en crée un par mouvement.",
+  },
+  "batch.wean": {
+    coverage: "partial",
+    operations: [
+      { target: "farman", method: "post", path: "/farman-api/weanings", when: "une bande à partir d'une ou plusieurs portées" },
+      { target: "kernel", method: "post", path: "/api/product-core/traceability/genealogy", body: "GenealogyRequest", when: "un lien par portée" },
+    ],
+    gap: "GenealogyRequest exige un productionOrderId : FarMan en crée un par mouvement.",
   },
 
   // ---- Espaces et référentiels ---------------------------------------------------------------------

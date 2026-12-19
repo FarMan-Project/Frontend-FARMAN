@@ -7,7 +7,7 @@ import { scopeAgencyIds } from "@/lib/mock/server";
 import { pensOf } from "@/lib/domain/spaces";
 import { useSession } from "@/lib/session";
 
-const MONEY_KEYS = new Set(["valuedCost", "valuedAmount", "purchaseCost", "unitCost", "cmp", "total", "unitPrice", "cmpAfter", "monthlyCost"]);
+const MONEY_KEYS = new Set(["valuedCost", "salesTotal", "valuedAmount", "purchaseCost", "unitCost", "cmp", "total", "unitPrice", "cmpAfter", "monthlyCost"]);
 
 const isPlainObject = (v: unknown): v is Record<string, unknown> => {
   if (!v || typeof v !== "object") return false;

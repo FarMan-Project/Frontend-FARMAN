@@ -1,5 +1,5 @@
-import { OUTPUT_PRODUCTS, type Batch, type DB, type HealthDue, type Item, type JournalEntry, type Organization, type PenState, type PenType } from "@/lib/domain/types";
-import { profileById, profileByKey, type ProfileKey } from "@/lib/domain/profiles";
+import { OUTPUT_PRODUCTS, type Batch, type DB, type HeadcountKind, type HealthDue, type Item, type JournalEntry, type Organization, type PenState, type PenType } from "@/lib/domain/types";
+import { profileById, profileByKey, type BreedingProfile, type ProfileKey } from "@/lib/domain/profiles";
 import { TRANSITIONS } from "@/lib/domain/organizationLifecycle";
 import { CITIES } from "@/lib/geo/localities";
 import { batchCode, categoryForAge } from "@/lib/domain/rules";
@@ -10,7 +10,7 @@ import { rng, uid } from "./util";
 export const DEMO_PASSWORD = "farman2026";
 
 /** Version du schéma des données simulées. La changer régénère les données locales (cf. db.ts). */
-export const SCHEMA_VERSION = 7;
+export const SCHEMA_VERSION = 8;
 
 export const DEMO_ACCOUNTS = {
   admin: "admin@farman.cm",
@@ -57,6 +57,10 @@ function emptyDb(): DB {
     chickReceipts: [],
     batches: [],
     batchEvents: [],
+    allocations: [],
+    headcount: [],
+    lotLinks: [],
+    animals: [],
     journal: [],
     healthDues: [],
     healthActs: [],
@@ -84,6 +88,18 @@ const PROFILE_OF: Record<Production, ProfileKey> = {
 };
 const profileFor = (db: DB, organizationId: string, production: Production) => profileByKey(db, organizationId, PROFILE_OF[production])!;
 const keyOf = (db: DB, b: Batch) => profileById(db, b.profileId)?.key;
+
+/** Registre d'effectif (4b.8) : chaque variation est un mouvement, l'effectif courant en est la somme. */
+function ledger(db: DB, b: Batch, kind: HeadcountKind, quantity: number, activityDate: string, by: string, extra: { sourceId?: string; note?: string; animalIds?: string[] } = {}) {
+  db.headcount.push({ id: uid("hdc"), organizationId: b.organizationId, batchId: b.id, kind, quantity, activityDate, ...extra, at: iso(activityDate, 9), by });
+  b.currentCount = db.headcount.filter((m) => m.batchId === b.id).reduce((s, m) => s + m.quantity, 0);
+}
+
+/** Entrée d'un lot acheté, puis les pertes antérieures au suivi dans FarMan, regroupées en un ajustement. */
+function openingLedger(db: DB, b: Batch, current: number, by: string) {
+  ledger(db, b, "entry", b.initialCount, b.installedAt, by);
+  if (current !== b.initialCount) ledger(db, b, "adjustment", current - b.initialCount, b.installedAt, by, { note: "Pertes antérieures au suivi dans FarMan." });
+}
 
 function addReferenceData(db: DB, organizationId: string) {
   const cat = (name: string, production: Production, min: number, max: number, minW?: number, maxW?: number) =>
@@ -227,9 +243,10 @@ function simulate(
       let dead = Math.round(b.currentCount * p * (r() * 2));
       if (spec.spike && d === 1) dead = spec.spike;
       if (dead > 0) {
-        b.currentCount -= dead;
         const causes = [fb.causes.unknown, fb.causes.disease, fb.causes.crush, fb.causes.heat];
-        db.journal.push({ ...base, id: uid("jr"), operationId: uid(), type: "mortality", mortality: dead, mortalityCauseId: spec.spike && d === 1 ? fb.causes.heat : causes[Math.floor(r() * causes.length)] } as JournalEntry);
+        const mid = uid("jr");
+        ledger(db, b, "death", -dead, date, spec.author, { sourceId: mid });
+        db.journal.push({ ...base, id: mid, operationId: uid(), type: "mortality", mortality: dead, mortalityCauseId: spec.spike && d === 1 ? fb.causes.heat : causes[Math.floor(r() * causes.length)] } as JournalEntry);
       }
       // Weekly weighing
       if (age % 7 === 0 && age > 0) {
@@ -296,6 +313,141 @@ function addHealthPlan(db: DB, fb: OrganizationBuild, b: Batch, today: string, a
     }
     db.healthDues.push(due);
   }
+}
+
+interface PigDemo {
+  organizationId: string;
+  agencyId: string;
+  owner: string;
+  author: string;
+  pig: BreedingProfile;
+  breedId: string;
+  penId: string;
+  today: string;
+  year: number;
+  item: (organizationId: string, name: string, category: Item["category"], unit: string, alertThreshold: number) => Item;
+  crushCause: string;
+  supplierId: string;
+}
+
+/**
+ * Démo porc de la Ferme Nord : une bande de six truies identifiées (suivi mixte) et la portée de T-03,
+ * née il y a vingt jours en maternité. De là, la démo suit la portée : sevrage, engraissement, vente.
+ */
+function addPigDemo(db: DB, o: PigDemo) {
+  const { organizationId, agencyId, author, pig, today } = o;
+  const r = rng(20261219);
+  const receipt = (it: Item, quantity: number, unitCost: number, daysAgo: number, lot?: string) => {
+    const date = addDays(today, -daysAgo);
+    const rid = uid("rcp");
+    db.receipts.push({ id: rid, organizationId, agencyId, itemId: it.id, quantity, unitCost, supplierId: o.supplierId, donation: false, manufacturerLot: lot, activityDate: date, createdAt: iso(date, 10), createdBy: o.owner });
+    applyMovement(db, { organizationId, agencyId, itemId: it.id, type: "receipt", quantity, unitCost, sourceId: rid, activityDate: date, createdAt: iso(date, 10), createdBy: o.owner });
+    if (lot) db.stockLots.push({ id: uid("slt"), organizationId, agencyId, itemId: it.id, receiptId: rid, manufacturerLot: lot, expiry: addDays(today, 200), remaining: quantity });
+  };
+  const sowFeed = o.item(organizationId, "Aliment truie", "feed", "kg", 300);
+  const pigletFeed = o.item(organizationId, "Aliment porcelet", "feed", "kg", 100);
+  const iron = o.item(organizationId, "Fer injectable", "veterinary", "dose", 20);
+  const myco = o.item(organizationId, "Vaccin mycoplasme", "veterinary", "dose", 20);
+  const dewormer = o.item(organizationId, "Vermifuge", "veterinary", "dose", 20);
+  receipt(sowFeed, 2000, 310, 25);
+  receipt(pigletFeed, 400, 520, 25);
+  receipt(iron, 200, 150, 30, "FE-26-0219");
+  receipt(myco, 150, 900, 30, "MYC-26-0841");
+  receipt(dewormer, 200, 250, 30, "VRM-26-1102");
+
+  const cats = db.categories.filter((c) => c.organizationId === organizationId);
+  const base = { organizationId, agencyId, profileId: pig.id, profileVersion: pig.version, breedId: o.breedId, hatchEstimated: false, penId: o.penId, version: 1 } as const;
+  const sows: Batch = {
+    ...base,
+    id: uid("bat"),
+    code: batchCode(pig.codePrefix, o.year, 1),
+    name: "Truies · bande mères",
+    hatchDate: addDays(today, -700),
+    origin: "purchase",
+    initialCount: 6,
+    currentCount: 0,
+    categoryId: categoryForAge(cats, pig.id, 700)?.id ?? "",
+    state: "installed",
+    purchaseCost: 6 * 250000,
+    installedAt: addDays(today, -200),
+  };
+  db.batches.push(sows);
+  openingLedger(db, sows, 6, author);
+  db.batchEvents.push({ id: uid("bev"), organizationId, batchId: sows.id, type: "installed", detail: "Maternité", at: iso(sows.installedAt, 9), by: author });
+  const animals = ["T-01", "T-02", "T-03", "T-04", "T-05", "T-06"].map((tag) => {
+    const id = uid("ani");
+    db.animals.push({ id, organizationId, batchId: sows.id, tag, sex: "female", birthDate: sows.hatchDate, status: "present", enteredAt: sows.installedAt });
+    return id;
+  });
+
+  // Mise bas de T-03 : 12 nés vivants, un porcelet écrasé le lendemain.
+  const born = addDays(today, -20);
+  const litter: Batch = {
+    ...base,
+    id: uid("bat"),
+    code: batchCode(pig.codePrefix, o.year, 2),
+    name: "Portée T-03",
+    hatchDate: born,
+    origin: "birth",
+    motherAnimalId: animals[2],
+    initialCount: 12,
+    currentCount: 0,
+    categoryId: categoryForAge(cats, pig.id, 20)?.id ?? "",
+    state: "installed",
+    purchaseCost: 0,
+    installedAt: born,
+  };
+  db.batches.push(litter);
+  const link = uid("lnk");
+  db.lotLinks.push({ id: link, organizationId, inputType: "batch", inputId: sows.id, outputBatchId: litter.id, quantity: 12, kind: "birth", activityDate: born, at: iso(born, 6), by: author });
+  ledger(db, litter, "birth", 12, born, author, { sourceId: link });
+  db.batchEvents.push({ id: uid("bev"), organizationId, batchId: litter.id, type: "birth", detail: "T-03 · 12 nés vivants, 1 mort-né", at: iso(born, 6), by: author });
+  // Journal des vingt derniers jours : aliment et eau des truies, aliment et pesées de la portée.
+  for (let d = 20; d >= 0; d--) {
+    const date = addDays(today, -d);
+    const at = iso(date, 7 + Math.floor(r() * 3), Math.floor(r() * 59));
+    const entry = (b: Batch, payload: Partial<JournalEntry>) =>
+      db.journal.push({ organizationId, batchId: b.id, penId: b.penId, activityDate: date, recordedAt: at, author, id: uid("jr"), operationId: uid(), ...payload } as JournalEntry);
+    const feed = (b: Batch, it: Item, kg: number) => {
+      if (kg <= 0) return;
+      const jid = uid("jr");
+      const mv = applyMovement(db, { organizationId, agencyId, itemId: it.id, type: "consumption", quantity: -kg, batchId: b.id, penId: b.penId, sourceId: jid, activityDate: date, createdAt: at, createdBy: author });
+      db.journal.push({ organizationId, batchId: b.id, penId: b.penId, activityDate: date, recordedAt: at, author, id: jid, operationId: uid(), type: "feed", feedItemId: it.id, feedKg: kg, valuedCost: kg * mv.unitCost } as JournalEntry);
+    };
+    const sowKg = Math.round(sows.currentCount * 4.2 * (0.95 + r() * 0.1));
+    feed(sows, sowFeed, sowKg);
+    entry(sows, { type: "water", waterL: Math.round(sowKg * 3.5) });
+    const age = 20 - d;
+    if (age >= 7) feed(litter, pigletFeed, Math.round(litter.currentCount * 0.03 * (age - 6) * 10) / 10);
+    if (age === 1) {
+      const jid = uid("jr");
+      ledger(db, litter, "death", -1, date, author, { sourceId: jid });
+      db.journal.push({ organizationId, batchId: litter.id, penId: litter.penId, activityDate: date, recordedAt: at, author, id: jid, operationId: uid(), type: "mortality", mortality: 1, mortalityCauseId: o.crushCause } as JournalEntry);
+    }
+    if (age > 0 && age % 7 === 0) {
+      const n = litter.currentCount;
+      entry(litter, { type: "weighing", sampleSize: n, sampleWeightKg: Math.round(n * (1.4 + age * 0.23) * (0.97 + r() * 0.06) * 10) / 10, method: "Pesée individuelle au peson" });
+    }
+    if (d === 18) entry(sows, { type: "observation", note: "T-03 a repris l’alimentation normalement après la mise bas." });
+  }
+  // Protocole sanitaire de la portée : fer injecté au 3e jour, mycoplasme dû demain.
+  for (const step of pig.healthPlan) {
+    const dueDate = addDays(born, step.day);
+    const item = db.items.find((i) => i.organizationId === organizationId && i.name === step.product)!;
+    const due: HealthDue = { id: uid("due"), organizationId, batchId: litter.id, label: step.label.fr, ageDay: step.day, dueDate, productItemId: item.id, status: "expected" };
+    if (dueDate < today) {
+      const actId = uid("act");
+      const lot = db.stockLots.find((l) => l.itemId === item.id);
+      applyMovement(db, { organizationId, agencyId, itemId: item.id, type: "consumption", quantity: -litter.currentCount, batchId: litter.id, penId: litter.penId, sourceId: actId, activityDate: dueDate, createdAt: iso(dueDate, 8, 0), createdBy: author });
+      if (lot) lot.remaining -= litter.currentCount;
+      db.healthActs.push({ id: actId, organizationId, operationId: uid(), batchId: litter.id, dueId: due.id, itemId: item.id, stockLotId: lot?.id, dose: litter.currentCount, activityDate: dueDate, note: "Injection intramusculaire, 1 ml par porcelet.", author, recordedAt: iso(dueDate, 8, 20) });
+      due.status = "done";
+      due.actId = actId;
+    }
+    db.healthDues.push(due);
+  }
+
+  db.sequences[`${organizationId}:${pig.codePrefix}:${o.year}`] = 2;
 }
 
 export function buildSeed(today = todayISO()): DB {
@@ -394,8 +546,7 @@ export function buildSeed(today = todayISO()): DB {
   );
 
   // ── Ferme Nord organisation ───────────────────────────
-  // Ferme Nord (activité mixte) n'élève pas encore de porcs : le profil porc reste désactivé.
-  profileByKey(db, nord, "pig_farrow_finish")!.enabled = false;
+  // Ferme Nord (activité mixte) élève volailles et porcs : les cinq profils sont activés.
   const ref = addReferenceData(db, nord);
   let spaceSeq = 0;
   const code = (agencyId: string) => `${db.agencies.find((a) => a.id === agencyId)!.code}-E${String(++spaceSeq).padStart(3, "0")}`;
@@ -534,7 +685,7 @@ export function buildSeed(today = todayISO()): DB {
       hatchEstimated: false,
       origin: "purchase",
       initialCount: initial,
-      currentCount: Math.round(initial * (1 - preLossPct)),
+      currentCount: 0,
       categoryId: categoryForAge(cats, profile.id, hatchAgo)?.id ?? "",
       penId,
       state,
@@ -543,6 +694,7 @@ export function buildSeed(today = todayISO()): DB {
       version: 1,
     };
     db.batches.push(b);
+    openingLedger(db, b, Math.round(initial * (1 - preLossPct)), by);
     db.batchEvents.push({ id: uid("bev"), organizationId: nord, batchId: b.id, type: "installed", detail: db.spaces.find((p) => p.id === penId)!.name, at: iso(b.installedAt, 9), by });
     if (state === "in_production") db.batchEvents.push({ id: uid("bev"), organizationId: nord, batchId: b.id, type: "state_changed", detail: "installed→in_production", at: iso(addDays(hatchDate, 130), 9), by: owner });
     return b;
@@ -555,6 +707,22 @@ export function buildSeed(today = todayISO()): DB {
   const pon11 = mkBatch(11, "layer_eggs", "Poussins futures pondeuses", ref.breeds.isa, 21, 1820, 0.01, P2, "installed", null);
   // Première bande du site de Soa, suivie par Fatima.
   const chr15 = mkBatch(15, "broiler", "Chair Soa 1 · bande 15", ref.breeds.cobb, 10, 650, 0.008, Soa1, "installed", 650 * 470, sup2);
+  // Porcherie du siège (profil porc, 4b) : maternité, post-sevrage et engraissement.
+  const pig = profileByKey(db, nord, "pig_farrow_finish")!;
+  for (const st of pig.stages)
+    db.categories.push({ id: uid("cat"), organizationId: nord, name: st.name.fr, profileId: pig.id, minAgeDays: st.minAgeDays, maxAgeDays: st.maxAgeDays, minWeightG: st.minWeightG, maxWeightG: st.maxWeightG, version: 1, archived: false });
+  const pigBreed = (name: string) => {
+    const id = uid("brd");
+    db.breeds.push({ id, organizationId: nord, name, profileId: pig.id, archived: false });
+    return id;
+  };
+  const largeWhite = pigBreed("Large White");
+  pigBreed("Landrace");
+  const LP = group(nordHq, "line", "Porcherie", "Naissage et engraissement, conduite en bandes.");
+  db.spaces.find((x) => x.id === LP)!.profileId = pig.id;
+  const maternity = pen(LP, "Maternité", "closed", 60, ["Cases de mise bas", "Lampes chauffantes"]);
+  pen(LP, "Post-sevrage", "closed", 120, ["Caillebotis", "Nourrisseurs"]);
+  pen(LP, "Engraissement", "open", 200, ["Auges", "Abreuvoirs pipette"]);
   db.sequences[`space:${nord}`] = spaceSeq;
   db.sequences[`${nord}:PON:${year}`] = 11;
   db.sequences[`${nord}:CHR:${year}`] = 15;
@@ -587,10 +755,13 @@ export function buildSeed(today = todayISO()): DB {
   addHealthPlan(db, fbSoa, chr15, today, sup2, [7]); // rappel du 7e jour encore à faire : une alerte pour Fatima
   simulate(db, fbSoa, [{ batch: chr15, lastDayOffset: 0, author: sup2 }], today, 10, 20261209);
 
+  addPigDemo(db, { organizationId: nord, agencyId: nordHq, owner, author: sup1, pig, breedId: largeWhite, penId: maternity, today, year, item, crushCause: ref.causes.crush, supplierId: sAgro });
+
   // Pending purchased chicks for SU-03, and a recent loss awaiting owner confirmation
   db.chickReceipts.push({ id: uid("chk"), organizationId: nord, agencyId: nordHq, supplierId: sCouvoir, profileId: profileFor(db, nord, "broiler").id, breedId: ref.breeds.cobb, quantity: 1000, unitCost: 480, activityDate: today, createdAt: iso(today, 6, 40) });
-  db.losses.push({ id: uid("los"), organizationId: nord, operationId: uid(), type: "theft", quantity: 35, batchId: chr12.id, causeId: ref.causes.theft, note: "Clôture découpée côté nord, constaté à l’ouverture.", needsOwnerConfirmation: true, status: "awaiting_confirmation", valuedAmount: 35 * 450, activityDate: addDays(today, -2), author: sup1, recordedAt: iso(addDays(today, -2), 6, 50) });
-  chr12.currentCount -= 35;
+  const theftId = uid("los");
+  db.losses.push({ id: theftId, organizationId: nord, operationId: uid(), type: "theft", quantity: 35, batchId: chr12.id, causeId: ref.causes.theft, note: "Clôture découpée côté nord, constaté à l’ouverture.", needsOwnerConfirmation: true, status: "awaiting_confirmation", valuedAmount: 35 * 450, activityDate: addDays(today, -2), author: sup1, recordedAt: iso(addDays(today, -2), 6, 50) });
+  ledger(db, chr12, "theft", -35, addDays(today, -2), sup1, { sourceId: theftId, note: "Clôture découpée côté nord, constaté à l’ouverture." });
   db.audit.push({ id: uid("aud"), organizationId: nord, actor: owner, action: "seed", target: "Ferme Nord", at: created(0) });
 
   // ── Ferme Sud (smaller) ───────────────────────────────
@@ -620,7 +791,7 @@ export function buildSeed(today = todayISO()): DB {
     hatchEstimated: false,
     origin: "purchase",
     initialCount: 580,
-    currentCount: 576,
+    currentCount: 0,
     categoryId: categoryForAge(db.categories.filter((c) => c.organizationId === sud), profileFor(db, sud, "broiler").id, 25)?.id ?? "",
     penId: S1,
     state: "installed",
@@ -629,6 +800,7 @@ export function buildSeed(today = todayISO()): DB {
     version: 1,
   };
   db.batches.push(sudBatch);
+  openingLedger(db, sudBatch, 576, owner);
   db.sequences[`${sud}:CHR:${year}`] = 3;
   db.sequences[`space:${sud}`] = 3;
   simulate(db, { organizationId: sud, agencyId: sudHq, ownerId: owner, items: sudItems, supplierIds: [sudSupplier], customerIds: [customer(sud, "Restaurant Chez Mama Rose", "+237 677 12 12 12", "Mbalmayo")], causes: refSud.causes }, [{ batch: sudBatch, lastDayOffset: 0, author: owner }], today, 24, 777);

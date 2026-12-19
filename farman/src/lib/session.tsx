@@ -53,10 +53,18 @@ export function accessibleAgencies(userId: string, organizationId: string | null
   return active.filter((a) => !ids || ids.has(a.id)).sort((a, b) => Number(b.isHeadquarter) - Number(a.isHeadquarter) || a.name.localeCompare(b.name, "fr"));
 }
 
-/** Agence retenue par défaut : la dernière utilisée si elle reste accessible, sinon le siège ou la première accessible. */
+/** Le business owner a une vue globale de l'organisation : il ne choisit pas d'agence de travail. */
+export function isOwnerOf(userId: string, organizationId: string | null): boolean {
+  return !!organizationId && getDb().memberships.some((m) => m.userId === userId && m.organizationId === organizationId && m.active && m.role === "business_owner");
+}
+
+/**
+ * Agence retenue par défaut : la dernière utilisée si elle reste accessible, sinon le siège ou la première accessible.
+ * Pour le business owner, toujours le siège (contexte de l'organisation, comme un appel sans X-Agency-Id).
+ */
 export function defaultAgencyOf(organizationId: string | null, userId?: string): string | null {
   if (!organizationId) return null;
-  if (!userId) {
+  if (!userId || isOwnerOf(userId, organizationId)) {
     const agencies = getDb().agencies.filter((a) => a.organizationId === organizationId && a.status === "active");
     return (agencies.find((a) => a.isHeadquarter) ?? agencies[0])?.id ?? null;
   }
@@ -94,7 +102,7 @@ export function landingFor(userId: string, organizationId: string | null): strin
 export function afterOrganizationChoice(userId: string, organizationId: string): string {
   const landing = landingFor(userId, organizationId);
   const status = getDb().organizations.find((o) => o.id === organizationId)?.status;
-  if (status !== "active" || landing === "/organisation") return landing;
+  if (status !== "active" || landing === "/organisation" || isOwnerOf(userId, organizationId)) return landing;
   return accessibleAgencies(userId, organizationId).length > 1 ? "/organisation/agence" : landing;
 }
 
@@ -193,6 +201,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const selectAgency = useCallback(
     (agencyId: string) => {
       if (!session?.organizationId) return "/organisation";
+      if (isOwnerOf(session.userId, session.organizationId)) return landingFor(session.userId, session.organizationId);
       if (!accessibleAgencies(session.userId, session.organizationId).some((a) => a.id === agencyId)) return "/organisation/agence";
       if (session.agencyId && session.agencyId !== agencyId) lockPartition(partitionKey(session.organizationId, session.agencyId, session.userId));
       window.localStorage.setItem(`${LAST_AGENCY}:${session.userId}:${session.organizationId}`, agencyId);
@@ -203,7 +212,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   );
 
   // L'agence de travail (X-Agency-Id) : celle de la session tant qu'elle reste accessible, sinon l'agence par défaut.
-  const agencyId = resolved?.agency?.id ?? (session?.organizationId ? defaultAgencyOf(session.organizationId, session.userId) : null);
+  // Le business owner reste au niveau de l'organisation : son contexte technique est le siège.
+  const ownerView = resolved?.membership?.role === "business_owner";
+  const agencyId = (ownerView ? undefined : resolved?.agency?.id) ?? (session?.organizationId ? defaultAgencyOf(session.organizationId, session.userId) : null);
   const ctx = useMemo<Ctx>(
     () => ({ userId: session?.userId ?? null, organizationId: session?.organizationId ?? null, agencyId }),
     [session, agencyId],
@@ -217,7 +228,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       session,
       user,
       organization: resolved?.organization,
-      agency: resolved?.agency,
+      // Pas d'agence de travail affichée pour le business owner : sa vue couvre toute l'organisation.
+      agency: role === "business_owner" ? undefined : resolved?.agency,
       membership: resolved?.membership,
       role,
       ctx,
