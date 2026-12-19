@@ -76,8 +76,8 @@ function Accounts() {
     if (user) router.push(loginAs(user.id));
   };
   const cards = [
-    { email: DEMO_ACCOUNTS.owner, icon: <Monitor className="size-5" />, ...m.account.owner, primary: true },
-    { email: DEMO_ACCOUNTS.supervisor, icon: <Smartphone className="size-5" />, ...m.account.supervisor, primary: true },
+    { email: DEMO_ACCOUNTS.businessOwner, icon: <Monitor className="size-5" />, ...m.account.owner, primary: true },
+    { email: DEMO_ACCOUNTS.agencyManager, icon: <Smartphone className="size-5" />, ...m.account.supervisor, primary: true },
     { email: DEMO_ACCOUNTS.admin, icon: <ShieldCheck className="size-5" />, ...m.account.admin, primary: false },
   ];
   return (

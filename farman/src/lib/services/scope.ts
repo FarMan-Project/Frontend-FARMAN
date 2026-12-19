@@ -14,7 +14,7 @@ const isPlainObject = (v: unknown): v is Record<string, unknown> => {
   return proto === Object.prototype || proto === null;
 };
 
-/** R4: supervisors never receive monetary fields, at any depth of the selected data. */
+/** R4: agency managers never receive monetary fields, at any depth of the selected data. */
 export function stripAmounts<T>(v: T): T {
   if (Array.isArray(v)) return v.map(stripAmounts) as T;
   if (isPlainObject(v)) {
@@ -26,27 +26,27 @@ export function stripAmounts<T>(v: T): T {
 }
 
 export interface Scope {
-  farmId: string;
+  organizationId: string;
   userId: string;
-  role: "owner" | "supervisor";
+  role: "business_owner" | "agency_manager";
   penIds: string[];
 }
 
-/** Farm-scoped selector that enforces R1 (pens in scope) and R4 (no amounts) for supervisors. */
-export function useFarmData<T>(selector: (db: DB, scope: Scope) => T, deps: unknown[] = []): T | undefined {
+/** Organization-scoped selector that enforces R1 (pens in scope) and R4 (no amounts) for agency managers. */
+export function useOrganizationData<T>(selector: (db: DB, scope: Scope) => T, deps: unknown[] = []): T | undefined {
   const { ctx, role } = useSession();
   return useDb(
     (db) => {
-      if (!ctx.farmId || !ctx.userId || (role !== "owner" && role !== "supervisor")) return undefined;
-      const penIds = role === "owner" ? db.pens.filter((p) => p.farmId === ctx.farmId).map((p) => p.id) : scopePenIds(db, ctx.userId, ctx.farmId);
-      const out = selector(db, { farmId: ctx.farmId, userId: ctx.userId, role, penIds });
-      return role === "supervisor" ? stripAmounts(out) : out;
+      if (!ctx.organizationId || !ctx.userId || (role !== "business_owner" && role !== "agency_manager")) return undefined;
+      const penIds = role === "business_owner" ? db.pens.filter((p) => p.organizationId === ctx.organizationId).map((p) => p.id) : scopePenIds(db, ctx.userId, ctx.organizationId);
+      const out = selector(db, { organizationId: ctx.organizationId, userId: ctx.userId, role, penIds });
+      return role === "agency_manager" ? stripAmounts(out) : out;
     },
-    [ctx.farmId, ctx.userId, role, ...deps],
+    [ctx.organizationId, ctx.userId, role, ...deps],
   );
 }
 
 export function useCanSeeAmounts() {
   const { role } = useSession();
-  return useMemo(() => role === "owner", [role]);
+  return useMemo(() => role === "business_owner", [role]);
 }

@@ -134,7 +134,7 @@ export const COMMAND_ROUTES = {
   },
 
   // ---- Organisation et équipe ----------------------------------------------------------------------
-  "farm.settings": {
+  "organization.settings": {
     coverage: "partial",
     operations: [
       { target: "kernel", method: "patch", path: ORG, body: "UpdateOrganizationRequest", when: "nom de l'organisation" },
@@ -218,12 +218,12 @@ export const COMMAND_ROUTES = {
   },
 
   // ---- Plateforme ----------------------------------------------------------------------------------
-  "farm.provision": {
+  "organization.provision": {
     coverage: "direct",
     operations: [{ target: "kernel", method: "post", path: "/api/organizations", body: "CreateOrganizationRequest" }],
     note: "Supprimée en phase 2 : le super-admin ne crée plus d'organisation.",
   },
-  "farm.setStatus": {
+  "organization.setStatus": {
     coverage: "direct",
     operations: [
       { target: "kernel", method: "post", path: `${ORG}/suspend`, body: "GovernanceActionRequest", when: "to = suspended" },

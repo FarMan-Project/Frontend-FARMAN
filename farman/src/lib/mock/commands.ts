@@ -9,7 +9,7 @@ import type {
   Role,
   Vocation,
   BatchState,
-  FarmSettings,
+  OrganizationSettings,
 } from "@/lib/domain/types";
 
 // Every command the simulated server accepts. Field facts can be queued offline.
@@ -44,7 +44,7 @@ export type Command =
   | { type: "breed.save"; payload: { id?: string; name: string; vocation: Vocation; archived?: boolean } }
   | { type: "unit.save"; payload: { code: string; label: string; dimension: "mass" | "volume" | "count"; toBase: number } }
   | { type: "cause.save"; payload: { id?: string; label: string; appliesTo: LossType[]; archived?: boolean } }
-  | { type: "farm.settings"; payload: { name: string; language: Lang; settings: FarmSettings } }
+  | { type: "organization.settings"; payload: { name: string; language: Lang; settings: OrganizationSettings } }
   | { type: "member.invite"; payload: { contact: string; role: Role; penIds: string[]; lineIds: string[]; validFrom: string } }
   | { type: "assignment.set"; payload: { userId: string; penIds: string[]; lineIds: string[]; validFrom: string } }
   | { type: "member.deactivate"; payload: { membershipId: string; reason: string } }
@@ -75,18 +75,18 @@ export type Command =
   | { type: "profile.update"; payload: { name: string; email: string; phone: string; language: Lang } }
   // platform
   | {
-      type: "farm.provision";
+      type: "organization.provision";
       payload: { requestId: string; name: string; organisation: string; country: string; city: string; language: Lang; ownerContact: string; simulateInviteFailure?: boolean };
     }
-  | { type: "farm.setStatus"; payload: { farmId: string; to: "active" | "suspended"; reason: string } }
+  | { type: "organization.setStatus"; payload: { organizationId: string; to: "active" | "suspended"; reason: string } }
   // public
   | {
       type: "auth.register";
-      payload: { requestId: string; name: string; email: string; phone: string; password: string; farmName: string; country: string; city: string; language: Lang };
+      payload: { requestId: string; name: string; email: string; phone: string; password: string; organizationName: string; country: string; city: string; language: Lang };
     }
   | { type: "invitation.accept"; payload: { token: string; name: string; password: string } }
   | { type: "invitation.decline"; payload: { token: string } }
-  | { type: "contact.submit"; payload: { kind: "contact" | "demo"; name: string; contact: string; farm: string; subject: string; message: string } };
+  | { type: "contact.submit"; payload: { kind: "contact" | "demo"; name: string; contact: string; organization: string; subject: string; message: string } };
 
 export type CommandType = Command["type"];
 
@@ -115,7 +115,7 @@ export const OFFLINE_FACTS: CommandType[] = ["journal.record", "health.act", "lo
 export const OFFLINE_PROVISIONAL: CommandType[] = ["batch.install"];
 export const isOfflineCapable = (t: CommandType) => OFFLINE_FACTS.includes(t) || OFFLINE_PROVISIONAL.includes(t);
 
-export const SUPERVISOR_COMMANDS: CommandType[] = [
+export const AGENCY_MANAGER_COMMANDS: CommandType[] = [
   "journal.record",
   "health.act",
   "loss.declare",
@@ -126,6 +126,6 @@ export const SUPERVISOR_COMMANDS: CommandType[] = [
   "alert.acknowledge",
   "profile.update",
 ];
-export const PLATFORM_COMMANDS: CommandType[] = ["farm.provision", "farm.setStatus"];
+export const PLATFORM_COMMANDS: CommandType[] = ["organization.provision", "organization.setStatus"];
 export const PUBLIC_COMMANDS: CommandType[] = ["auth.register", "invitation.accept", "invitation.decline", "contact.submit"];
 export const USER_COMMANDS: CommandType[] = ["notification.read", "profile.update"];

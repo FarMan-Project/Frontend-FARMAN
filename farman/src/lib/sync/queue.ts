@@ -30,18 +30,28 @@ const loaded = new Set<string>();
 const listeners = new Set<() => void>();
 let rev = 0;
 
-export const partitionKey = (farmId: string, userId: string) => `${farmId}:${userId}`;
-const idbKey = (p: string) => `farman:queue:${p}`;
+/** Une file par organisation, agence et utilisateur : une saisie reste attachée au site où elle a été faite. */
+export const partitionKey = (organizationId: string, agencyId: string, userId: string) => `${organizationId}:${agencyId}:${userId}`;
+
+/** Partition du contexte courant, ou null s'il manque l'organisation, l'agence ou l'utilisateur. */
+export const partitionOf = (ctx: { organizationId: string | null; agencyId?: string | null; userId: string | null }) =>
+  ctx.organizationId && ctx.agencyId && ctx.userId ? partitionKey(ctx.organizationId, ctx.agencyId, ctx.userId) : null;
+
+/**
+ * Espace de noms v2 (FarMan v2, organisation › agence). Les files du MVP (`farman:queue:<ferme>:<utilisateur>`)
+ * visaient des données simulées régénérées au passage à la v2 : elles sont laissées de côté, sans être relues.
+ */
+export const queueStorageKey = (p: string) => `farman:queue:v2:${p}`;
 
 function emit(p: string) {
   rev++;
-  void set(idbKey(p), parts.get(p));
+  void set(queueStorageKey(p), parts.get(p));
   listeners.forEach((l) => l());
 }
 
 export async function loadPartition(p: string): Promise<Partition> {
   if (loaded.has(p)) return parts.get(p)!;
-  const stored = (await get<Partition>(idbKey(p))) ?? { ops: [] };
+  const stored = (await get<Partition>(queueStorageKey(p))) ?? { ops: [] };
   // Operations interrupted mid-send go back to pending; the same operationId is resent (R2).
   stored.ops.forEach((o) => {
     if (o.status === "sending") o.status = "pending";

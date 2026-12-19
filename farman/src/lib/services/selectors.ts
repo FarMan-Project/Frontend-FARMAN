@@ -2,7 +2,7 @@ import type { Batch, DB, JournalEntry } from "@/lib/domain/types";
 import { ageInDays, penOccupancy } from "@/lib/domain/rules";
 import { addDays, todayISO } from "@/lib/format";
 
-export const activeBatches = (db: DB, farmId: string) => db.batches.filter((b) => b.farmId === farmId && b.state !== "closed" && b.state !== "planned");
+export const activeBatches = (db: DB, organizationId: string) => db.batches.filter((b) => b.organizationId === organizationId && b.state !== "closed" && b.state !== "planned");
 
 export function lastEntryByPen(db: DB, penId: string): string | null {
   let last: string | null = null;

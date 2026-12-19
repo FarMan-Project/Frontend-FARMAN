@@ -13,7 +13,7 @@ import { Amount } from "@/components/data/Amount";
 import { useT } from "@/lib/i18n/provider";
 import { owner } from "@/lib/i18n/messages/owner";
 import { common } from "@/lib/i18n/messages/common";
-import { useFarmData } from "@/lib/services/scope";
+import { useOrganizationData } from "@/lib/services/scope";
 import { addDays, formatDate, formatNumber, todayISO } from "@/lib/format";
 import type { Customer, OutputProduct, Sale } from "@/lib/domain/types";
 
@@ -25,9 +25,9 @@ export default function SalesPage() {
   const [days, setDays] = useState(30);
   const [product, setProduct] = useState<OutputProduct | "all">("all");
   const [customer, setCustomer] = useState("all");
-  const data = useFarmData((db, sc) => ({
-    sales: db.sales.filter((x) => x.farmId === sc.farmId).sort((a, z) => z.activityDate.localeCompare(a.activityDate) || z.createdAt.localeCompare(a.createdAt)),
-    customers: db.customers.filter((x) => x.farmId === sc.farmId),
+  const data = useOrganizationData((db, sc) => ({
+    sales: db.sales.filter((x) => x.organizationId === sc.organizationId).sort((a, z) => z.activityDate.localeCompare(a.activityDate) || z.createdAt.localeCompare(a.createdAt)),
+    customers: db.customers.filter((x) => x.organizationId === sc.organizationId),
     batches: Object.fromEntries(db.batches.map((b) => [b.id, b.code])),
   }));
   if (!data) return <PageSkeleton />;

@@ -4,7 +4,7 @@ import { OwnerShell } from "@/components/shell/AppShells";
 
 export default function OwnerLayout({ children }: { children: ReactNode }) {
   return (
-    <RouteGuard allow={["owner"]}>
+    <RouteGuard allow={["business_owner"]}>
       <OwnerShell>{children}</OwnerShell>
     </RouteGuard>
   );

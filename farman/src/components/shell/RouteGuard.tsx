@@ -5,23 +5,23 @@ import { usePathname, useRouter } from "next/navigation";
 import { useSession, landingFor } from "@/lib/session";
 import { DeniedState, PageSkeleton } from "@/components/ui/States";
 
-type Allowed = "owner" | "supervisor" | "superadmin" | "any";
+type Allowed = "business_owner" | "agency_manager" | "superadmin" | "any";
 
 /** Client guard for authenticated spaces. Server-side checks live in the simulated API (R1). */
 export function RouteGuard({ allow, children }: { allow: Allowed[]; children: ReactNode }) {
-  const { ready, session, role, farm, user } = useSession();
+  const { ready, session, role, organization, user } = useSession();
   const router = useRouter();
   const pathname = usePathname();
 
-  const needsFarm = !allow.includes("superadmin") && !allow.includes("any");
+  const needsOrganization = !allow.includes("superadmin") && !allow.includes("any");
   const redirect =
     !ready
       ? null
       : !session || !user
         ? `/connexion?next=${encodeURIComponent(pathname)}`
-        : needsFarm && user.platformRole !== "superadmin" && !session.farmId
-          ? "/ferme"
-          : needsFarm && farm?.status === "suspended"
+        : needsOrganization && user.platformRole !== "superadmin" && !session.organizationId
+          ? "/organisation"
+          : needsOrganization && organization?.status === "suspended"
             ? "/acces-suspendu"
             : null;
 
@@ -37,6 +37,6 @@ export function RouteGuard({ allow, children }: { allow: Allowed[]; children: Re
     );
   }
   const ok = allow.includes("any") || (role !== null && allow.includes(role));
-  if (!ok) return <DeniedState homeHref={session && user ? landingFor(user.id, session.farmId) : "/"} />;
+  if (!ok) return <DeniedState homeHref={session && user ? landingFor(user.id, session.organizationId) : "/"} />;
   return <>{children}</>;
 }

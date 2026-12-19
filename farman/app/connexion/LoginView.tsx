@@ -58,7 +58,7 @@ export function LoginView() {
       return;
     }
     const next = params.get("next");
-    router.push(next && next.startsWith("/") && !next.startsWith("//") && r.next !== "/ferme" && !r.next.startsWith("/acces") ? next : r.next);
+    router.push(next && next.startsWith("/") && !next.startsWith("//") && r.next !== "/organisation" && !r.next.startsWith("/acces") ? next : r.next);
   };
 
   const onSubmit = (e: FormEvent) => {
@@ -67,8 +67,8 @@ export function LoginView() {
   };
 
   const demoAccounts = [
-    { email: DEMO_ACCOUNTS.owner, label: c.roles.owner, icon: Monitor },
-    { email: DEMO_ACCOUNTS.supervisor, label: c.roles.supervisor, icon: Smartphone },
+    { email: DEMO_ACCOUNTS.businessOwner, label: c.roles.business_owner, icon: Monitor },
+    { email: DEMO_ACCOUNTS.agencyManager, label: c.roles.agency_manager, icon: Smartphone },
     { email: DEMO_ACCOUNTS.admin, label: c.roles.superadmin, icon: ShieldCheck },
   ];
 
@@ -163,7 +163,7 @@ export function LoginView() {
                   type="text"
                   inputMode="email"
                   autoComplete="username"
-                  placeholder="nom@ferme.cm · +237…"
+                  placeholder="nom@exemple.cm · +237…"
                   value={identifier}
                   onChange={(e) => setIdentifier(e.target.value)}
                   className={field}

@@ -1,15 +1,16 @@
-// FarMan domain model. Every farm-scoped entity carries farmId (R1).
+// FarMan domain model. Every organization-scoped entity carries organizationId (R1).
+// Organization > Agency (operating site) > spaces (lines, pens) > batches.
 
 export type ID = string;
 export type ISODate = string; // YYYY-MM-DD
 export type ISODateTime = string;
 
-export type Role = "owner" | "supervisor";
+export type Role = "business_owner" | "agency_manager";
 export type PlatformRole = "superadmin" | "user";
-export type FarmStatus = "active" | "suspended" | "pending_owner";
+export type OrganizationStatus = "active" | "suspended" | "pending_owner";
 export type Lang = "fr" | "en";
 
-export interface Farm {
+export interface Organization {
   id: ID;
   code: string;
   name: string;
@@ -18,14 +19,14 @@ export interface Farm {
   city: string;
   currency: "XAF";
   language: Lang;
-  status: FarmStatus;
+  status: OrganizationStatus;
   ownerContact: string;
   createdAt: ISODateTime;
-  settings: FarmSettings;
+  settings: OrganizationSettings;
   requestId?: string;
 }
 
-export interface FarmSettings {
+export interface OrganizationSettings {
   lossThresholdPct: number;
   lateEntryDays: number;
   retroWindowDays: number;
@@ -33,14 +34,39 @@ export interface FarmSettings {
   mortalityAlertPct: number;
 }
 
-export interface FarmStatusChange {
+export interface OrganizationStatusChange {
   id: ID;
-  farmId: ID;
-  from: FarmStatus;
-  to: FarmStatus;
+  organizationId: ID;
+  from: OrganizationStatus;
+  to: OrganizationStatus;
   reason: string;
   at: ISODateTime;
   by: ID;
+}
+
+/**
+ * Site d'exploitation d'une organisation, avec son responsable, ses espaces, ses lots et son stock.
+ * Forme reprise du Kernel (AgencyResponse), réduite aux champs utilisés par FarMan.
+ * Chaque organisation a au moins une agence, son siège (isHeadquarter).
+ */
+export interface Agency {
+  id: ID;
+  organizationId: ID;
+  code: string;
+  name: string;
+  country: string;
+  city: string;
+  latitude?: number;
+  longitude?: number;
+  phone?: string;
+  whatsapp?: string;
+  isHeadquarter: boolean;
+  /** Visible sur la marketplace publique (phase 7). */
+  isPublic: boolean;
+  /** `depot` : agence sans élevage, qui stocke et transfère (décision D10). */
+  agencyType: "site" | "depot";
+  active: boolean;
+  createdAt: ISODateTime;
 }
 
 export interface User {
@@ -57,7 +83,7 @@ export interface User {
 export interface Membership {
   id: ID;
   userId: ID;
-  farmId: ID;
+  organizationId: ID;
   role: Role;
   active: boolean;
   since: ISODate;
@@ -66,7 +92,7 @@ export interface Membership {
 
 export interface Invitation {
   token: string;
-  farmId: ID;
+  organizationId: ID;
   role: Role;
   contact: string;
   state: "pending" | "used" | "expired";
@@ -79,7 +105,8 @@ export const VOCATIONS: Vocation[] = ["layer_eggs", "broiler", "layer_chicks", "
 
 export interface Line {
   id: ID;
-  farmId: ID;
+  organizationId: ID;
+  agencyId: ID;
   name: string;
   vocation: Vocation;
   description: string;
@@ -91,7 +118,8 @@ export type PenState = "active" | "sanitary_break" | "out_of_service";
 
 export interface Pen {
   id: ID;
-  farmId: ID;
+  organizationId: ID;
+  agencyId: ID;
   lineId: ID;
   name: string;
   type: PenType;
@@ -104,7 +132,7 @@ export interface Pen {
 
 export interface Assignment {
   id: ID;
-  farmId: ID;
+  organizationId: ID;
   userId: ID;
   penId?: ID;
   lineId?: ID;
@@ -114,7 +142,7 @@ export interface Assignment {
 
 export interface Category {
   id: ID;
-  farmId: ID;
+  organizationId: ID;
   name: string;
   vocation: Vocation;
   minAgeDays: number;
@@ -127,7 +155,7 @@ export interface Category {
 
 export interface Breed {
   id: ID;
-  farmId: ID;
+  organizationId: ID;
   name: string;
   vocation: Vocation;
   archived: boolean;
@@ -136,7 +164,7 @@ export interface Breed {
 export type Dimension = "mass" | "volume" | "count";
 export interface Unit {
   id: ID;
-  farmId: ID;
+  organizationId: ID;
   code: string;
   label: string;
   dimension: Dimension;
@@ -145,7 +173,7 @@ export interface Unit {
 
 export interface LossCause {
   id: ID;
-  farmId: ID;
+  organizationId: ID;
   label: string;
   appliesTo: LossType[];
   archived: boolean;
@@ -154,7 +182,7 @@ export interface LossCause {
 export type ItemCategory = "feed" | "veterinary" | "litter" | "chicks" | "other";
 export interface Item {
   id: ID;
-  farmId: ID;
+  organizationId: ID;
   name: string;
   category: ItemCategory;
   unit: string; // unit code
@@ -164,7 +192,7 @@ export interface Item {
 
 export interface Supplier {
   id: ID;
-  farmId: ID;
+  organizationId: ID;
   name: string;
   contact: string;
   city: string;
@@ -172,7 +200,8 @@ export interface Supplier {
 }
 
 export interface ItemBalance {
-  farmId: ID;
+  organizationId: ID;
+  agencyId: ID;
   itemId: ID;
   quantity: number;
   cmp: number;
@@ -180,7 +209,8 @@ export interface ItemBalance {
 
 export interface StockLot {
   id: ID;
-  farmId: ID;
+  organizationId: ID;
+  agencyId: ID;
   itemId: ID;
   receiptId: ID;
   manufacturerLot: string;
@@ -191,7 +221,8 @@ export interface StockLot {
 export type MovementType = "receipt" | "consumption" | "adjustment" | "opening" | "return";
 export interface StockMovement {
   id: ID;
-  farmId: ID;
+  organizationId: ID;
+  agencyId: ID;
   itemId: ID;
   type: MovementType;
   quantity: number; // signed
@@ -208,7 +239,8 @@ export interface StockMovement {
 
 export interface Receipt {
   id: ID;
-  farmId: ID;
+  organizationId: ID;
+  agencyId: ID;
   itemId: ID;
   quantity: number;
   unitCost: number;
@@ -224,7 +256,8 @@ export interface Receipt {
 
 export interface ChickReceipt {
   id: ID;
-  farmId: ID;
+  organizationId: ID;
+  agencyId: ID;
   supplierId: ID;
   vocation: Vocation;
   breedId: ID;
@@ -238,7 +271,8 @@ export interface ChickReceipt {
 export type BatchState = "planned" | "installed" | "in_production" | "exiting" | "closed";
 export interface Batch {
   id: ID;
-  farmId: ID;
+  organizationId: ID;
+  agencyId: ID;
   code: string;
   name: string;
   vocation: Vocation;
@@ -269,7 +303,7 @@ export type BatchEventType =
   | "health_act";
 export interface BatchEvent {
   id: ID;
-  farmId: ID;
+  organizationId: ID;
   batchId: ID;
   type: BatchEventType;
   detail: string;
@@ -280,7 +314,7 @@ export interface BatchEvent {
 export type JournalType = "feed" | "water" | "eggs" | "mortality" | "weighing" | "observation";
 export interface JournalEntry {
   id: ID;
-  farmId: ID;
+  organizationId: ID;
   operationId: ID;
   batchId: ID;
   penId: ID;
@@ -307,7 +341,7 @@ export interface JournalEntry {
 
 export interface HealthDue {
   id: ID;
-  farmId: ID;
+  organizationId: ID;
   batchId: ID;
   label: string;
   ageDay: number;
@@ -319,7 +353,7 @@ export interface HealthDue {
 
 export interface HealthAct {
   id: ID;
-  farmId: ID;
+  organizationId: ID;
   operationId: ID;
   batchId: ID;
   dueId?: ID;
@@ -335,7 +369,7 @@ export interface HealthAct {
 export type LossType = "birds" | "eggs_broken" | "spoiled_input" | "theft";
 export interface Loss {
   id: ID;
-  farmId: ID;
+  organizationId: ID;
   operationId: ID;
   type: LossType;
   quantity: number;
@@ -353,7 +387,8 @@ export interface Loss {
 
 export type OutputProduct = "eggs_standard" | "eggs_downgraded" | "chicks" | "broilers" | "culled_hens";
 export interface OutputStock {
-  farmId: ID;
+  organizationId: ID;
+  agencyId: ID;
   product: OutputProduct;
   available: number;
   blocked: number;
@@ -361,7 +396,7 @@ export interface OutputStock {
 
 export interface Customer {
   id: ID;
-  farmId: ID;
+  organizationId: ID;
   name: string;
   contact: string;
   city: string;
@@ -369,7 +404,8 @@ export interface Customer {
 
 export interface Sale {
   id: ID;
-  farmId: ID;
+  organizationId: ID;
+  agencyId: ID;
   operationId: ID;
   customerId: ID;
   source: "output_stock" | "batch";
@@ -387,7 +423,7 @@ export type AlertRule = "late_entry" | "low_stock" | "mortality" | "over_capacit
 export type AlertSeverity = "critical" | "warning" | "info";
 export interface Alert {
   id: ID;
-  farmId: ID;
+  organizationId: ID;
   rule: AlertRule;
   severity: AlertSeverity;
   subjectType: "pen" | "batch" | "item";
@@ -401,7 +437,7 @@ export interface Alert {
 
 export interface Notification {
   id: ID;
-  farmId?: ID;
+  organizationId?: ID;
   userId: ID;
   severity: AlertSeverity;
   title: string;
@@ -417,7 +453,7 @@ export interface Notification {
 
 export interface Anomaly {
   id: ID;
-  farmId: ID;
+  organizationId: ID;
   operationId: ID;
   kind: "insufficient_stock" | "expired_product" | "conflict";
   message: string;
@@ -427,7 +463,7 @@ export interface Anomaly {
 
 export interface AuditEntry {
   id: ID;
-  farmId?: ID;
+  organizationId?: ID;
   actor: ID;
   action: string;
   target: string;
@@ -439,14 +475,14 @@ export interface ContactRequest {
   kind: "contact" | "demo";
   name: string;
   contact: string;
-  farm: string;
+  organization: string;
   subject: string;
   message: string;
   at: ISODateTime;
 }
 
 export interface ServerOpRecord {
-  farmId: ID;
+  organizationId: ID;
   operationId: ID;
   hash: string;
   result: CommitResult;
@@ -467,8 +503,9 @@ export interface CommitResult {
 export interface DB {
   version: number;
   seededAt: ISODateTime;
-  farms: Farm[];
-  farmStatusChanges: FarmStatusChange[];
+  organizations: Organization[];
+  agencies: Agency[];
+  organizationStatusChanges: OrganizationStatusChange[];
   users: User[];
   memberships: Membership[];
   invitations: Invitation[];

@@ -5,7 +5,7 @@ import { useLang } from "@/lib/i18n/provider";
 import { useCanSeeAmounts } from "@/lib/services/scope";
 import { cn } from "@/lib/cn";
 
-/** The single money renderer: renders nothing for a supervisor (R4). */
+/** The single money renderer: renders nothing for an agency manager (R4). */
 export function Amount({ value, className, signed }: { value: number | null | undefined; className?: string; signed?: boolean }) {
   const can = useCanSeeAmounts();
   const { lang } = useLang();

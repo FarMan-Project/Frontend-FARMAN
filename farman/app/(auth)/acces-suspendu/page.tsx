@@ -12,14 +12,14 @@ import { useDb } from "@/lib/mock/db";
 export default function SuspendedPage() {
   const { m } = useT(auth);
   const s = m.suspended;
-  const { session, farm, logout } = useSession();
+  const { session, organization, logout } = useSession();
   const router = useRouter();
   const multi = useDb((db) => db.memberships.filter((x) => x.userId === session?.userId && x.active).length > 1, [session?.userId]);
 
-  // Reactivation: automatic return to the farm.
+  // Reactivation: automatic return to the organization.
   useEffect(() => {
-    if (session && farm && farm.status === "active") router.replace(landingFor(session.userId, farm.id));
-  }, [farm, session, router]);
+    if (session && organization && organization.status === "active") router.replace(landingFor(session.userId, organization.id));
+  }, [organization, session, router]);
 
   return (
     <div className="text-center">
@@ -27,7 +27,7 @@ export default function SuspendedPage() {
         <PauseCircle className="size-8" />
       </span>
       <h1 className="mt-6 font-serif text-[2.2rem] font-bold leading-tight">{s.title}</h1>
-      {farm && <p className="mt-2 font-mono text-body-md text-on-surface-variant">{farm.name}</p>}
+      {organization && <p className="mt-2 font-mono text-body-md text-on-surface-variant">{organization.name}</p>}
       <p className="mt-4 text-body-lg text-on-surface-variant">{s.lead}</p>
       <p className="mt-4 rounded-md bg-surface-low px-4 py-3 text-body-md">{s.pending}</p>
       <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:justify-center">
@@ -35,7 +35,7 @@ export default function SuspendedPage() {
           {s.contact}
         </Button>
         {multi && (
-          <Button href="/ferme" variant="secondary">
+          <Button href="/organisation" variant="secondary">
             {s.other}
           </Button>
         )}

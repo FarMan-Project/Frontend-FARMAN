@@ -22,7 +22,7 @@ describe("domain rules", () => {
   });
 
   it("keeps conversions within one dimension", () => {
-    const kg = { id: "1", farmId: "f", code: "kg", label: "kg", dimension: "mass" as const, toBase: 1 };
+    const kg = { id: "1", organizationId: "f", code: "kg", label: "kg", dimension: "mass" as const, toBase: 1 };
     const sac = { ...kg, id: "2", code: "sac50", toBase: 50 };
     const u = { ...kg, id: "3", code: "u", dimension: "count" as const };
     expect(convert(2, sac, kg)).toBe(100);

@@ -97,7 +97,7 @@ Après la phase 3, **trois chantiers peuvent avancer en parallèle** : élevage 
 
 **Terminé quand** : les types générés compilent, la table de correspondance couvre toutes les commandes existantes, et `nearestLocality` est testée sur 5 points connus.
 
-**Bilan au 19/12/2026** : 0.1 à 0.4 faits. Voir `src/lib/kernel/` (types et correspondance), `src/lib/geo/` (localités) et `src/lib/domain/activityTypes.ts`. Tests ajoutés : `tests/kernel-routes.test.ts` et `tests/geo.test.ts`. Sur les 35 commandes, 8 sont couvertes directement par le Kernel, 14 partiellement (ce qui manque est noté), 13 relèvent de `/farman-api`. Il ne reste que le retour du zootechnicien (0.5).
+**Bilan au 19/12/2026** : 0.1 à 0.4 faits. Voir `src/lib/kernel/` (types et correspondance), `src/lib/geo/` (localités) et `src/lib/domain/activityTypes.ts`. Tests ajoutés : `tests/kernel-routes.test.ts` et `tests/geo.test.ts`. Sur les 32 commandes, 7 sont couvertes directement par le Kernel, 13 partiellement (ce qui manque est noté), 12 relèvent de `/farman-api`. Il ne reste que le retour du zootechnicien (0.5).
 
 ---
 
@@ -107,30 +107,45 @@ Après la phase 3, **trois chantiers peuvent avancer en parallèle** : élevage 
 
 Point d'attention : le code contient environ 800 occurrences de `farm` / `Farm`. Le renommage se fait par étapes, en vérifiant les tests après chacune.
 
-- [ ] **1.1 Types du domaine** ([farman/src/lib/domain/types.ts](farman/src/lib/domain/types.ts)) :
+- [x] **1.1 Types du domaine** ([farman/src/lib/domain/types.ts](farman/src/lib/domain/types.ts)) :
   - `Farm` devient `Organization` et `farmId` devient `organizationId` ;
   - ajout d'`Agency` (code, nom, ville, latitude, longitude, `isPublic`, `agencyType` : `site` ou `depot`, `isHeadquarter`, statut) ;
   - les lignes et les enclos deviennent des `PhysicalSpace` en arbre (`parentSpaceId`, `spaceType`, `capacity`), comme les espaces physiques du Kernel ;
   - les rôles : `owner` devient `business_owner`, `supervisor` devient `agency_manager`.
-- [ ] **1.2 Données de démo** ([seed.ts](farman/src/lib/mock/seed.ts)) : chaque organisation reçoit une agence « Siège » (`isHeadquarter`), qui porte les espaces, les lots et les stocks existants. Passer `DB_VERSION` de 3 à 4 dans [db.ts](farman/src/lib/mock/db.ts) : les données locales du MVP sont régénérées.
-- [ ] **1.3 Serveur simulé par service Kernel.** Découper [server.ts](farman/src/lib/mock/server.ts) (887 lignes) en :
+- [x] **1.2 Données de démo** ([seed.ts](farman/src/lib/mock/seed.ts)) : chaque organisation reçoit une agence « Siège » (`isHeadquarter`), qui porte les espaces, les lots et les stocks existants. Passer `DB_VERSION` de 3 à 4 dans [db.ts](farman/src/lib/mock/db.ts) : les données locales du MVP sont régénérées.
+- [x] **1.3 Serveur simulé par service Kernel.** Découper [server.ts](farman/src/lib/mock/server.ts) (887 lignes) en :
   - `src/lib/mock/kernel/` : auth, organizations, agencies, physical-spaces, stock, product-core ;
   - `src/lib/mock/farman/` : journal, santé, lots, pertes.
 
   Le point d'entrée `commit()` reste unique, avec la même chaîne : dédoublonnage (R2), autorisation (R1), revérification (R5), alertes. Chaque commande est envoyée sous la forme d'une requête Kernel (`méthode`, `chemin`, corps conforme au schéma) avec le contexte `X-Organization-Id` / `X-Agency-Id`. L'`operationId` est transmis comme `Idempotency-Key`, l'en-tête que le Kernel utilise déjà sur ses transferts de stock.
-- [ ] **1.4 File hors ligne** ([queue.ts](farman/src/lib/sync/queue.ts)) : la partition `farmId:userId` devient `organizationId:agencyId:userId`. Prévoir la reprise : au premier lancement de la v2, une file non vide de l'ancien format est d'abord envoyée, et effacée seulement si l'envoi réussit.
-- [ ] **1.5 Session** ([session.tsx](farman/src/lib/session.tsx)) : le contexte devient `{ organizationId, agencyId }`. La sélection se fait en deux temps : organisation, puis agence, comme `/api/auth/select-context`.
-- [ ] **1.6 Écrans et adresses** :
+- [x] **1.4 File hors ligne** ([queue.ts](farman/src/lib/sync/queue.ts)) : la partition `farmId:userId` devient `organizationId:agencyId:userId`. Prévoir la reprise : au premier lancement de la v2, une file non vide de l'ancien format est d'abord envoyée, et effacée seulement si l'envoi réussit.
+- [x] **1.5 Session** ([session.tsx](farman/src/lib/session.tsx)) : le contexte devient `{ organizationId, agencyId }`. La sélection se fait en deux temps : organisation, puis agence, comme `/api/auth/select-context`.
+- [x] **1.6 Écrans et adresses** :
   - `/superviseur/*` devient `/agence/*` ;
   - `/admin/fermes/*` devient `/admin/organisations/*` ;
   - `(auth)/ferme` devient `(auth)/organisation` ;
   - `/proprietaire/*` est conservé.
 
   Ajouter des redirections dans `next.config.ts` depuis les anciennes adresses.
-- [ ] **1.7 Textes** : « ferme » devient « organisation », « superviseur » devient « responsable d'agence », « enclos » devient « espace » là où le terme est générique, dans les dictionnaires FR et EN.
-- [ ] **1.8 Tests** : adapter les tests existants au nouveau vocabulaire, **sans en changer les attentes**. Ajouter un test qui échoue si le mot « ferme » réapparaît dans les dictionnaires (hors exceptions listées).
+- [x] **1.7 Textes** : « ferme » devient « organisation », « superviseur » devient « responsable d'agence », « enclos » devient « espace » là où le terme est générique, dans les dictionnaires FR et EN.
+- [x] **1.8 Tests** : adapter les tests existants au nouveau vocabulaire, **sans en changer les attentes**. Ajouter un test qui échoue si le mot « ferme » réapparaît dans les dictionnaires (hors exceptions listées).
 
 **Terminé quand** : tous les tests existants passent avec les mêmes attentes, les 7 parcours de bout en bout de l'état du projet fonctionnent à l'identique, et chaque commande a son équivalent Kernel dans `routes.ts`.
+
+**Bilan au 19/12/2026** : phase faite, avec les écarts ci-dessous. 104 tests passent (86 existants, mêmes attentes ; 18 ajoutés dans `tests/agency.test.ts` et `tests/i18n.test.ts`). Lint et build passent, et un parcours navigateur (business owner, responsable d'agence, redirections) a été vérifié.
+
+- Renommage : `farm` devient `organization` dans tout le code, les rôles deviennent `business_owner` et `agency_manager`. Chaque organisation a son agence « Siège », créée aussi à l'inscription et au provisionnement. L'agence est portée par les lignes, enclos, lots, stocks, mouvements, réceptions et ventes.
+- Serveur : `server.ts` n'est plus qu'un point d'entrée. Le code est réparti dans `src/lib/mock/kernel/` (10 modules) et `src/lib/mock/farman/` (7 modules), avec un socle commun dans `core.ts`. `commit()` résout l'agence (`X-Agency-Id`) après l'autorisation : sans agence, c'est le siège ; une agence étrangère ou inactive est refusée (`forbidden`).
+- Adresses : en plus du plan, `/proprietaire/organisation` devient `/proprietaire/espaces` (page « Espaces »), pour ne pas confondre cette page avec l'entité Organisation. Le champ libre `organisation` d'une organisation s'affiche « Raison sociale ».
+- Textes : « propriétaire », quand il désigne le rôle, devient « business owner ». Les noms des données de démo (« Ferme Nord ») sont gardés.
+
+Écarts, reportés à la phase indiquée :
+
+- **1.1** Les lignes et enclos ne sont pas encore des `PhysicalSpace` en arbre : ils reçoivent seulement `agencyId`. L'arbre arrive avec l'éditeur d'espaces (3.4), qui réécrit ces écrans.
+- **1.3** Les commandes ne sont pas encore traduites en requêtes Kernel (méthode, chemin, corps). Le contexte (`Ctx`) et l'enveloppe (`operationId` comme `Idempotency-Key`) en ont déjà le sens. Plusieurs commandes partagent un même chemin Kernel : traduire les corps oblige à revoir ces commandes. Cela se fera service par service dans les phases 2, 3, 5, 6 et 7.
+- **1.4** Pas de reprise des anciennes files : elles visaient des données simulées qui sont régénérées. Les nouvelles files vivent sous `farman:queue:v2:`.
+- **1.5** La sélection d'agence n'a pas d'écran : il n'y a qu'une agence par organisation, et le serveur prend le siège par défaut. L'écran en deux temps arrive avec la gestion des agences (3.1).
+- **1.7** « enclos » ne devient pas « espace » : ce vocabulaire viendra des profils d'élevage (phase 4).
 
 ---
 
@@ -162,10 +177,10 @@ Point d'attention : le code contient environ 800 occurrences de `farm` / `Farm`.
 
 **But** : une organisation gère plusieurs sites, chacun avec son responsable et son personnel.
 
-- [ ] **3.1 Gestion des agences** (business owner, nouvelle page `/proprietaire/agences`) : créer, modifier, suspendre, réactiver, fermer. Une agence a un code, un nom, une ville, une position sur une carte ou saisie à la main, un téléphone, un WhatsApp, un type (`site` ou `depot`) et une visibilité publique.
+- [ ] **3.1 Gestion des agences** (business owner, nouvelle page `/proprietaire/agences`) : créer, modifier, suspendre, réactiver, fermer. Une agence a un code, un nom, une ville, une position sur une carte ou saisie à la main, un téléphone, un WhatsApp, un type (`site` ou `depot`) et une visibilité publique. Ajouter ici la sélection en deux temps (organisation, puis agence), reportée de 1.5.
 - [ ] **3.2 Responsable d'agence** : le business owner nomme un responsable par agence (D11), sur le modèle des `operational-responsibilities` du Kernel. L'invitation existante est réutilisée, avec l'agence au lieu de la liste d'enclos.
 - [ ] **3.3 Périmètre (R1)** : le périmètre du responsable devient « toutes les agences qu'il dirige ». `scopePenIds` est remplacé par `scopeAgencyIds` ; `useFarmData` devient `useScopedData` ([scope.ts](farman/src/lib/services/scope.ts)).
-- [ ] **3.4 Espaces d'agence** : le responsable gère l'arbre des espaces de son agence (D12). Les écrans actuels Lignes et Enclos deviennent un éditeur d'arbre.
+- [ ] **3.4 Espaces d'agence** : le responsable gère l'arbre des espaces de son agence (D12). Les écrans actuels Lignes et Enclos deviennent un éditeur d'arbre, et les lignes et enclos deviennent des `PhysicalSpace` (reporté de 1.1).
 - [ ] **3.5 Personnel** : une `StaffMember` comprend le nom, la fonction, le coût mensuel, l'agence d'affectation, la date de début et la date de fin. Elle n'a pas de compte (D5). Le business owner tient la liste et fait les affectations.
 - [ ] **3.6 Demandes de personnel** : le responsable demande du personnel (nombre, fonction, période, motif). Le business owner accepte, en choisissant les personnes affectées, ou refuse, avec un motif obligatoire. La forme suit celle du Kernel : une demande, puis une décision.
 - [ ] **3.7 Tableau de bord du business owner** : une vue consolidée et un filtre par agence.
@@ -192,7 +207,7 @@ Point d'attention : le code contient environ 800 occurrences de `farm` / `Farm`.
   - porc naisseur-engraisseur, dont les valeurs sont validées en 0.5.
 - [ ] **4a.3 Journal piloté par le profil** : l'écran du journal et les contrôles de `recordJournal` se construisent à partir des mesures du profil, à la place des six blocs codés en dur (`feed`, `water`, `eggs`, `mortality`, `weighing`, `observation`).
 - [ ] **4a.4 Indicateurs** : [metrics.ts](farman/src/lib/domain/metrics.ts) devient un registre de formules, chacune avec sa formule, sa source, son unité et ses profils. R6 (N/A) s'applique à tous.
-- [ ] **4a.5 Vocation** : `Vocation` est remplacée par `profileId` sur les lots, les espaces, les races et les catégories.
+- [ ] **4a.5 Vocation** : `Vocation` est remplacée par `profileId` sur les lots, les espaces, les races et les catégories. Les textes suivent : « enclos » devient le terme d'espace fourni par le profil (reporté de 1.7).
 - [ ] **4a.6 Écran de profil** : le business owner consulte les profils et les adapte (ajouter une mesure, renommer un terme, modifier un protocole). Il ne peut pas supprimer ce que des lots ont déjà utilisé : la modification crée une nouvelle version.
 
 **Test clé** : un test « de référence » rejoue les données de démo avec les profils volaille et vérifie que le journal, les alertes et les indicateurs donnent **les mêmes résultats** que le MVP.
@@ -337,6 +352,6 @@ Point d'attention : le code contient environ 800 occurrences de `farm` / `Farm`.
 | L'abstraction des profils dégrade la volaille. | Test de référence (4a) qui compare les résultats au MVP. |
 | La spécification Kernel (`SNAPSHOT`) change avant un branchement. | Version figée dans `docs/kernel/` ; types générés ; écarts relevés au branchement. |
 | Le Kernel n'offre `Idempotency-Key` que sur 9 opérations (transferts de stock, livraisons). | Le serveur simulé l'applique partout (R2). À signaler à l'équipe Yowyob avant un branchement : sans cet en-tête, la file hors ligne pourrait créer des doublons. |
-| Les données locales du MVP sont perdues au passage à la v2. | Envoyer la file en attente avant de passer à la nouvelle version (1.4). Les données serveur sont simulées et régénérées. |
+| Les données locales du MVP sont perdues au passage à la v2. | Accepté pour le serveur simulé : ses données sont régénérées, et les anciennes files sont laissées de côté (bilan de la phase 1). À revoir avant un branchement sur le Kernel, où la reprise sera nécessaire. |
 | Les valeurs zootechniques sont fausses. | Validation par un spécialiste (0.5) avant la fin de la phase 4. |
 | Phases 4 à 7 menées en parallèle par plusieurs personnes : conflits dans `types.ts` et dans le serveur. | Le découpage du serveur par service (1.3) réduit les zones communes. Fusionner souvent dans `dev`. |

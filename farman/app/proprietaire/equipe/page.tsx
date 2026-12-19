@@ -15,7 +15,7 @@ import { useToast } from "@/components/ui/Toast";
 import { useT } from "@/lib/i18n/provider";
 import { owner } from "@/lib/i18n/messages/owner";
 import { common } from "@/lib/i18n/messages/common";
-import { useFarmData } from "@/lib/services/scope";
+import { useOrganizationData } from "@/lib/services/scope";
 import { useCommand } from "@/lib/services/useCommand";
 import { supervisorsOfPen } from "@/lib/mock/alerts";
 import { formatDate, todayISO } from "@/lib/format";
@@ -30,19 +30,19 @@ export default function TeamPage() {
   const [deactivate, setDeactivate] = useState<{ id: string; name: string } | null>(null);
   const [whoPen, setWhoPen] = useState("");
   const [whoDate, setWhoDate] = useState(todayISO());
-  const data = useFarmData((db, s) => {
+  const data = useOrganizationData((db, s) => {
     const members = db.memberships
-      .filter((x) => x.farmId === s.farmId)
+      .filter((x) => x.organizationId === s.organizationId)
       .map((mb) => {
         const user = db.users.find((u) => u.id === mb.userId)!;
         const today = todayISO();
-        const asg = db.assignments.filter((a) => a.userId === mb.userId && a.farmId === s.farmId && a.validFrom <= today && (!a.validTo || a.validTo >= today));
+        const asg = db.assignments.filter((a) => a.userId === mb.userId && a.organizationId === s.organizationId && a.validFrom <= today && (!a.validTo || a.validTo >= today));
         const chips = asg.map((a) => (a.lineId ? `${db.lines.find((l) => l.id === a.lineId)?.name} · ${t.wholeLine}` : db.pens.find((p) => p.id === a.penId)?.name ?? ""));
         return { mb, user, chips };
       })
       .sort((a, b) => Number(b.mb.active) - Number(a.mb.active) || a.mb.role.localeCompare(b.mb.role));
-    const invitations = db.invitations.filter((i) => i.farmId === s.farmId && i.state === "pending");
-    const pens = db.pens.filter((p) => p.farmId === s.farmId);
+    const invitations = db.invitations.filter((i) => i.organizationId === s.organizationId && i.state === "pending");
+    const pens = db.pens.filter((p) => p.organizationId === s.organizationId);
     const who = whoPen ? supervisorsOfPen(db, whoPen, whoDate).map((id) => db.users.find((u) => u.id === id)?.name ?? (id.startsWith("pending:") ? `${id.slice(8)} (invitation)` : id)) : [];
     return { members, invitations, pens, who, me: s.userId };
   }, [whoPen, whoDate]);
@@ -83,7 +83,7 @@ export default function TeamPage() {
             key: "asg",
             header: t.assignments,
             cell: (r) =>
-              r.mb.role === "owner" ? (
+              r.mb.role === "business_owner" ? (
                 <span className="text-on-surface-variant">—</span>
               ) : r.chips.length === 0 ? (
                 <span className="text-on-surface-variant">{t.none}</span>
@@ -103,7 +103,7 @@ export default function TeamPage() {
             key: "actions",
             header: "",
             cell: (r) =>
-              r.mb.active && r.mb.role === "supervisor" ? (
+              r.mb.active && r.mb.role === "agency_manager" ? (
                 <div className="flex justify-end gap-1">
                   <Button size="sm" variant="ghost" icon={<UserRoundCog className="size-4" />} onClick={() => router.push(`/proprietaire/equipe/inviter?membre=${r.user.id}`)}>
                     {t.reassign}

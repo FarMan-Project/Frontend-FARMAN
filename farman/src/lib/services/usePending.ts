@@ -1,15 +1,15 @@
 "use client";
 
 import { useSession } from "@/lib/session";
-import { getPartition, partitionKey, useQueueRev } from "@/lib/sync/queue";
+import { getPartition, partitionOf, useQueueRev } from "@/lib/sync/queue";
 import type { QueuedOp } from "@/lib/sync/queue";
 
-/** Operations of the current device partition (farm × user). */
+/** Operations of the current device partition (organization × agency × user). */
 export function useQueue(): QueuedOp[] {
   const { ctx } = useSession();
   useQueueRev();
-  if (!ctx.farmId || !ctx.userId) return [];
-  return getPartition(partitionKey(ctx.farmId, ctx.userId)).ops;
+  const p = partitionOf(ctx);
+  return p ? getPartition(p).ops : [];
 }
 
 export function usePendingJournal() {

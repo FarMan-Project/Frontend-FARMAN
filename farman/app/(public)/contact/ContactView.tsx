@@ -12,7 +12,7 @@ export function ContactView() {
   const { m } = useT(contact);
   const params = useSearchParams();
   const sujet = params.get("sujet");
-  const defaultSubject = sujet && ["pilot", "farm", "group"].includes(sujet) ? "pilot" : undefined;
+  const defaultSubject = sujet && ["pilot", "organization", "group"].includes(sujet) ? "pilot" : undefined;
   return (
     <>
       <PageIntro eyebrow={m.eyebrow} title={m.title} lead={m.lead} />

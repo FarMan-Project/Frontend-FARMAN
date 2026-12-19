@@ -16,7 +16,7 @@ import { ExplainedMetric } from "@/components/data/ExplainedMetric";
 import { useT } from "@/lib/i18n/provider";
 import { lot } from "@/lib/i18n/messages/lot";
 import { common } from "@/lib/i18n/messages/common";
-import { useFarmData } from "@/lib/services/scope";
+import { useOrganizationData } from "@/lib/services/scope";
 import { useCommand } from "@/lib/services/useCommand";
 import { allowedTransitions, categoryForAge, proposedTransition, weightOutOfRange, ageInDays } from "@/lib/domain/rules";
 import { latestWeightG, layingRate, meanWeightG, mortalityRate } from "@/lib/domain/metrics";
@@ -29,7 +29,7 @@ export function batchStateTone(s: BatchState): Tone {
   return s === "in_production" ? "success" : s === "installed" ? "info" : s === "exiting" ? "warning" : s === "planned" ? "pending" : "neutral";
 }
 
-export function LotDetail({ batchId, base }: { batchId: string; base: "/proprietaire" | "/superviseur" }) {
+export function LotDetail({ batchId, base }: { batchId: string; base: "/proprietaire" | "/agence" }) {
   const { m, f, lang } = useT(lot);
   const c = useT(common).m;
   const { run, busy } = useCommand();
@@ -41,13 +41,13 @@ export function LotDetail({ batchId, base }: { batchId: string; base: "/propriet
   const [cost, setCost] = useState("");
   const isOwner = base === "/proprietaire";
 
-  const data = useFarmData(
+  const data = useOrganizationData(
     (db, s) => {
-      const b = db.batches.find((x) => x.id === batchId && x.farmId === s.farmId);
+      const b = db.batches.find((x) => x.id === batchId && x.organizationId === s.organizationId);
       if (!b || !s.penIds.includes(b.penId)) return null;
       const pen = db.pens.find((p) => p.id === b.penId)!;
       const line = db.lines.find((l) => l.id === pen.lineId)!;
-      const farm = db.farms.find((x) => x.id === s.farmId)!;
+      const organization = db.organizations.find((x) => x.id === s.organizationId)!;
       const journal = db.journal.filter((j) => j.batchId === b.id).sort((a, z) => z.activityDate.localeCompare(a.activityDate) || z.recordedAt.localeCompare(a.recordedAt));
       const users = Object.fromEntries(db.users.map((u) => [u.id, u.name]));
       const items = Object.fromEntries(db.items.map((i) => [i.id, i]));
@@ -57,10 +57,10 @@ export function LotDetail({ batchId, base }: { batchId: string; base: "/propriet
         b: { ...b },
         pen,
         line,
-        farm,
+        organization,
         breed: db.breeds.find((x) => x.id === b.breedId)?.name ?? "—",
         category: db.categories.find((x) => x.id === b.categoryId),
-        categories: db.categories.filter((x) => x.farmId === s.farmId && x.vocation === b.vocation && !x.archived),
+        categories: db.categories.filter((x) => x.organizationId === s.organizationId && x.vocation === b.vocation && !x.archived),
         journal,
         dues: db.healthDues.filter((d) => d.batchId === b.id).sort((a, z) => a.dueDate.localeCompare(z.dueDate)),
         acts: db.healthActs.filter((a) => a.batchId === b.id).sort((a, z) => z.activityDate.localeCompare(a.activityDate)),
@@ -102,9 +102,9 @@ export function LotDetail({ batchId, base }: { batchId: string; base: "/propriet
     return { age, lr, lastEggs, w, laySeries, weights, mort: mortalityRate(b, journal), proposal: proposedTransition(b, age), suggestedCat: categoryForAge(data.categories, b.vocation, age) };
   }, [data, today]);
 
-  if (data === null) return <DeniedState homeHref={base === "/proprietaire" ? "/proprietaire/lots" : "/superviseur"} />;
+  if (data === null) return <DeniedState homeHref={base === "/proprietaire" ? "/proprietaire/lots" : "/agence"} />;
   if (data === undefined || !derived) return <PageSkeleton />;
-  const { b, pen, line, farm } = data;
+  const { b, pen, line, organization } = data;
   const transitions = allowedTransitions(b.vocation, b.state);
 
   const fmtEntry = (j: JournalEntry) => {
@@ -153,9 +153,9 @@ export function LotDetail({ batchId, base }: { batchId: string; base: "/propriet
         breadcrumb={
           <Breadcrumb
             items={[
-              { label: farm.name, href: isOwner ? "/proprietaire/tableau-de-bord" : "/superviseur" },
-              { label: line.name, href: isOwner ? "/proprietaire/organisation" : undefined },
-              { label: pen.name, href: isOwner ? "/proprietaire/organisation" : `/superviseur/enclos/${pen.id}` },
+              { label: organization.name, href: isOwner ? "/proprietaire/tableau-de-bord" : "/agence" },
+              { label: line.name, href: isOwner ? "/proprietaire/espaces" : undefined },
+              { label: pen.name, href: isOwner ? "/proprietaire/espaces" : `/agence/enclos/${pen.id}` },
               { label: b.code },
             ]}
           />
@@ -186,13 +186,13 @@ export function LotDetail({ batchId, base }: { batchId: string; base: "/propriet
 
       {!isOwner && (
         <div className="mb-5 grid grid-cols-3 gap-2">
-          <Button href={`/superviseur/journal?lot=${b.id}`} icon={<ClipboardPen className="size-4" />} size="lg">
+          <Button href={`/agence/journal?lot=${b.id}`} icon={<ClipboardPen className="size-4" />} size="lg">
             {m.actions.journal}
           </Button>
-          <Button href={`/superviseur/sante/acte?lot=${b.id}`} variant="tonal" icon={<HeartPulse className="size-4" />} size="lg">
+          <Button href={`/agence/sante/acte?lot=${b.id}`} variant="tonal" icon={<HeartPulse className="size-4" />} size="lg">
             {m.actions.health}
           </Button>
-          <Button href={`/superviseur/pertes/nouvelle?lot=${b.id}`} variant="tonal" icon={<Skull className="size-4" />} size="lg">
+          <Button href={`/agence/pertes/nouvelle?lot=${b.id}`} variant="tonal" icon={<Skull className="size-4" />} size="lg">
             {m.actions.loss}
           </Button>
         </div>

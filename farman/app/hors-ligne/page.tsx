@@ -22,8 +22,8 @@ export default function OfflinePage() {
   return (
     <SystemScreen title={o.title} body={o.body}>
       <p className="w-full rounded-md bg-tertiary-container px-4 py-3 font-semibold text-on-tertiary-container">{pending ? f(o.pending, { n: pending }) : o.none}</p>
-      <Button href="/superviseur">{o.day}</Button>
-      <Button href="/superviseur/synchronisation" variant="secondary">
+      <Button href="/agence">{o.day}</Button>
+      <Button href="/agence/synchronisation" variant="secondary">
         {o.queue}
       </Button>
       <Button variant="ghost" icon={<RefreshCw className="size-4" />} onClick={() => window.location.reload()}>

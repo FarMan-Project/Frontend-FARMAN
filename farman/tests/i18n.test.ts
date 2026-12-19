@@ -44,3 +44,27 @@ describe("FR/EN dictionaries", () => {
     expect(errors).toEqual([]);
   });
 });
+
+// v2 vocabulary (phase 1): the tenant is an Organization, the field role is the agency
+// manager. Seed names such as « Ferme Nord » are data, not vocabulary. "Fermer"
+// (close) and "farming" never match because \b stops on the following letter.
+const strings = (t: Tree): string[] =>
+  typeof t === "string" ? [t] : Array.isArray(t) ? t.flatMap(strings) : Object.values(t).flatMap(strings);
+
+const FORBIDDEN: Record<"fr" | "en", RegExp[]> = {
+  fr: [/\bfermes?\b(?! (?:Nord|Sud)\b)/i, /\bsuperviseurs?\b/i],
+  en: [/\bfarms?\b(?! (?:Nord|Sud)\b)/i, /\bsupervisors?\b(?!: Prof)/i],
+};
+
+describe("v2 vocabulary", () => {
+  it.each(files)("%s no longer says farm or supervisor", async (file) => {
+    const mod = (await import(path.join(dir, file))) as Record<string, { fr: Tree; en: Tree }>;
+    const hits: string[] = [];
+    for (const [name, b] of Object.entries(mod)) {
+      if (!b || typeof b !== "object" || !("fr" in b)) continue;
+      for (const lang of ["fr", "en"] as const)
+        for (const s of strings(b[lang])) if (FORBIDDEN[lang].some((re) => re.test(s))) hits.push(`${name}.${lang}: ${s}`);
+    }
+    expect(hits).toEqual([]);
+  });
+});
